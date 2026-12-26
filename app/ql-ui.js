@@ -984,10 +984,10 @@ scr('users', 'Users & roles', 'account', () => {
 
 /* BILLING */
 /* Payment details shown on the payment page. Fill these in when the bank and Wish Money accounts are ready; empty ones show "To be added". */
-const PAYDETAILS = {accountName: '', bank: '', iban: '', wish: ''};
+const PAYDETAILS = {accountName: '', bank: '', iban: '', swift: '', currency: '', wishName: '', wish: ''};
 function payDetailsHtml() {
  const v = x => x ? esc(x) : `<span class="qs-mute">${T('To be added')}</span>`;
- return `<details class="qs-paydet"><summary class="btn line">${T('Payment details')}</summary><div class="qs-payb"><div><b>${T('Bank transfer')}</b><dl><dt>${T('Account name')}</dt><dd>${v(PAYDETAILS.accountName)}</dd><dt>${T('Bank')}</dt><dd>${v(PAYDETAILS.bank)}</dd><dt>${T('IBAN')}</dt><dd>${v(PAYDETAILS.iban)}</dd></dl></div><div><b>Wish Money</b><dl><dt>${T('Wish Money number')}</dt><dd>${v(PAYDETAILS.wish)}</dd></dl></div></div></details>`;
+ return `<div class="qs-paydet"><button type="button" class="btn line" data-act="paydet" aria-expanded="false" aria-controls="qsPayBody">${T('Payment details')}</button><div class="qs-payb" id="qsPayBody" hidden><div><b>Wish Money</b><dl><dt>${T('Phone number')}</dt><dd>${v(PAYDETAILS.wish)}</dd><dt>${T('Account name')}</dt><dd>${v(PAYDETAILS.wishName)}</dd></dl></div><div><b>${T('Bank transfer')}</b><dl><dt>${T('Bank name')}</dt><dd>${v(PAYDETAILS.bank)}</dd><dt>${T('Account name')}</dt><dd>${v(PAYDETAILS.accountName)}</dd><dt>IBAN</dt><dd>${v(PAYDETAILS.iban)}</dd><dt>SWIFT</dt><dd>${v(PAYDETAILS.swift)}</dd><dt>${T('Currency')}</dt><dd>${v(PAYDETAILS.currency)}</dd></dl></div></div></div>`;
 }
 function billingHtml(gate) {
  const r = ctx.r, active = r.status === 'active';
@@ -1386,6 +1386,7 @@ const A = {
  prepCopy: () => { const day = ui.prepDay || QL.today(), prev = Object.keys(W.prep).filter(d => d < day && W.prep[d].length).sort().pop(); if (!prev) { toast(T('No earlier prep list to copy.')); return; } W.prep[day] = (W.prep[day] || []).concat(W.prep[prev].map(x => ({...x, id: uid(), onhand: '', done: false}))); save(); render(); },
  posImport: () => { const pv = posPreview(); if (!pv.ok.length) { toast(T('Nothing to import.')); return; } const batch = uid(); pv.ok.forEach(r => W.sales.push({id: uid(), date: r.date, time: r.time || '', dish: r.dish, qty: r.qty, src: 'pos', batch})); W.settings.posMap = ui.posImp.map; ui.posImp = null; save(); render(); toast(T('{n} sales rows imported.', {n: pv.ok.length})); },
  posCancel: () => { ui.posImp = null; render(); },
+ paydet: t => { const b = $('qsPayBody'); if (!b) return; b.hidden = !b.hidden; t.setAttribute('aria-expanded', String(!b.hidden)); },
  openDemo: t => { const to = 'app-' + (typeof t === 'string' && t ? t : 'overview'), was = QL.current(); if (!(was && was.demo)) { QL.setSession({rid: 'demo', uid: 'owner'}); QL.LS.del('qls-ws-demo'); ctx = null; } if (location.hash === '#' + to) route(to); else location.hash = to; },
  demoReset: () => { W = QL.demoWS(); save(); ui = {mdOpen: ui.mdOpen}; render(); toast(T('The demo is back to its sample data.')); },
  prodPick: t => { ui.prod = {sub: t.dataset.sub, n: +t.dataset.n || 1}; render(); },
