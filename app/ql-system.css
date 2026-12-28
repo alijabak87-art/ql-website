@@ -500,3 +500,4 @@ tr.due td{background:rgba(214,137,16,.12)}
 .qs-paydet{margin-top:12px}.qs-paydet>button{cursor:pointer;display:inline-flex;align-items:center}.qs-payb[hidden]{display:none}
 .qs-payb{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:12px}.qs-payb dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0}.qs-payb dt{color:var(--mute);font-size:13.5px}.qs-payb dd{margin:0;overflow-wrap:anywhere}
 .qs-sign{margin-top:18px;font-size:13px;color:var(--mute)}
+.qs-alt{display:inline-block;white-space:nowrap;margin:0 6px 4px 0;font-size:13px}
