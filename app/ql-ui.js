@@ -356,6 +356,8 @@ scr('cards', 'Recipe cards', 'recipes', () => {
 /* RECIPE INDEX / SUB INDEX / ALLERGEN MATRIX / RECIPE LINES */
 /* RECIPE BOOKS: subscribers only (moved off the public site) */
 let rbLoading = false;
+/* a copy of the site that cannot hold one file per photo (the preview) sets QL_RBPACK_URL: each book's photos then come in one file */
+const rbPacks = {}, rbSrc = x => { const u = window.QL_RBPACK_URL; if (!u) return x[9]; const P = window.QL_RBPACK || {}; if (P[x[9]]) return P[x[9]]; if (!rbPacks[x[0]]) { rbPacks[x[0]] = 1; const s = document.createElement('script'); s.src = u + encodeURIComponent(x[0].replace(/[^A-Za-z]+/g, '')) + '.js'; s.onload = () => { if (cur === 'recipebooks') render(); }; document.head.appendChild(s); } return ''; };
 let plLoading = false;
 function loadPlating() { if (window.QL_PLATING || plLoading) return; plLoading = true; const s = document.createElement('script'); s.src = 'app/ql-plating.js'; s.onload = () => { plLoading = false; if (cur === 'recipebooks') render(); }; s.onerror = () => { plLoading = false; }; document.head.appendChild(s); }
 function loadRecipes() { if (window.QL_RECIPES || rbLoading) return; rbLoading = true; const s = document.createElement('script'); s.src = 'app/ql-recipes.js'; s.onload = () => { rbLoading = false; if (cur === 'recipebooks' || (S[cur] && S[cur].hub)) render(); }; s.onerror = () => { rbLoading = false; toast(T('Recipe Books could not load. Check the connection and open the screen again.')); }; document.head.appendChild(s); }
@@ -378,7 +380,7 @@ scr('recipebooks', 'Recipe Books', null, () => {
  const q = String(f.q || '').toLowerCase();
  const rows = all.filter(([r]) => q ? (r[2] + ' ' + (r[8] || '') + ' ' + r[1]).toLowerCase().includes(q) : r[1] === sec);
  const r = f.open !== '' && f.open != null && R[+f.open] && R[+f.open][0] === book ? R[+f.open] : null;
- const photo = x => x[9] ? `<img src="${esc(x[9])}" alt="${esc(x[2])}" loading="lazy">` : `<span class="rb-ph" aria-hidden="true">${esc(x[2].trim().charAt(0))}</span>`;
+ const photo = x => (x[9] && rbSrc(x)) ? `<img src="${esc(rbSrc(x))}" alt="${esc(x[2])}" loading="lazy">` : `<span class="rb-ph" aria-hidden="true">${esc(x[2].trim().charAt(0))}</span>`;
  if (!all.length) return head('Recipe Books', intro, typeSel ? `<div class="qs-filters">${typeSel}</div>` : '') + panel(title, `<p class="qs-mute">${T('This book is being prepared. Its recipes will appear here when it is ready.')}</p>`);
  const PL_STY = ['Fine dining', 'Bistro', 'Casual dining or Brasserie'];
  const plating = x => { const P = window.QL_PLATING; if (!P) { loadPlating(); return ''; } const p = P[x[0] + '|' + x[2]]; if (!p) return ''; const st = Math.min(2, Math.max(0, +ui.rbPlate || 0)); return `<div class="rb-plating"><h4>${T('Plating')}</h4><p class="qs-mute">${T('Choose the plating style for your restaurant.')}</p><div class="qs-rowact">${PL_STY.map((l, i) => `<button type="button" class="qs-chip${i === st ? ' on' : ''}" data-ui-set="rbPlate" data-v="${i}">${T(l)}</button>`).join('')}</div><ol>${p[st].map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>`; };
