@@ -82,6 +82,55 @@ const defDate = () => { const t = QL.today(); return E.inM(t) ? t : E.B.from; };
 const nextNo = (k, pfx) => { W.seq[k] = (W.seq[k] || 0) + 1; return pfx + '-' + String(W.seq[k]).padStart(4, '0'); };
 const ensureSupplier = name => { name = String(name || '').trim(); if (name && !W.suppliers.find(s => s.name.toLowerCase() === name.toLowerCase())) W.suppliers.push({id: uid(), name, contact: '', phone: '', email: ''}); };
 const supOf = name => W.suppliers.find(s => s.name.toLowerCase() === String(name || '').toLowerCase());
+// Recipe PDF: each A4 page is drawn on a canvas (any language's letters), saved as JPEG and wrapped in a small PDF file.
+function pdfFromJpegs(jpgs, pw, ph) {
+ const enc = s => new TextEncoder().encode(s), parts = [], offs = []; let len = 0;
+ const push = b => { parts.push(b); len += b.length; }, obj = (n, body) => { offs[n] = len; push(enc(n + ' 0 obj\n')); body.forEach(push); push(enc('\nendobj\n')); };
+ push(enc('%PDF-1.4\n'));
+ const n = jpgs.length, kids = [];
+ for (let i = 0; i < n; i++) kids.push((3 + 3 * i) + ' 0 R');
+ obj(1, [enc('<< /Type /Catalog /Pages 2 0 R >>')]);
+ obj(2, [enc('<< /Type /Pages /Count ' + n + ' /Kids [' + kids.join(' ') + '] >>')]);
+ jpgs.forEach((j, i) => {
+  const p = 3 + 3 * i, im = p + 1, ct = p + 2, cs = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+  obj(p, [enc('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + im + ' 0 R >> >> /Contents ' + ct + ' 0 R >>')]);
+  obj(im, [enc('<< /Type /XObject /Subtype /Image /Width ' + j.w + ' /Height ' + j.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + j.b.length + ' >>\nstream\n'), j.b, enc('\nendstream')]);
+  obj(ct, [enc('<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream')]);
+ });
+ const xref = len, tot = 3 * n + 3; let x = 'xref\n0 ' + tot + '\n0000000000 65535 f \n';
+ for (let i = 1; i < tot; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+ push(enc(x + 'trailer\n<< /Size ' + tot + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n'));
+ const out = new Uint8Array(len); let o = 0; parts.forEach(b => { out.set(b, o); o += b.length; }); return out;
+}
+function loadImg(src) { return new Promise(res => { if (!src) return res(null); const im = new Image(); const t = setTimeout(() => res(null), 8000); im.onload = () => { clearTimeout(t); res(im); }; im.onerror = () => { clearTimeout(t); res(null); }; im.src = src; }); }
+async function recipePdf(r, imgSrc, plating) {
+ const W = 1240, H = 1754, M = 96, CW = W - 2 * M, pages = [], SANS = 'Helvetica, Arial, sans-serif', SERIF = 'Georgia, "Times New Roman", serif';
+ let cv, cx, y;
+ const page = () => { if (cv) pages.push(cv); cv = document.createElement('canvas'); cv.width = W; cv.height = H; cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.fillStyle = '#6b6b6b'; cx.font = '20px ' + SANS; cx.textBaseline = 'alphabetic'; cx.fillText('QL Hospitality Group', M, H - 52); y = M; };
+ const lines = (t, font, w) => { cx.font = font; const out = []; String(t).split('\n').forEach(par => { const words = par.split(/\s+/).filter(Boolean); let cur = ''; words.forEach(wd => { const tr = cur ? cur + ' ' + wd : wd; if (cx.measureText(tr).width > w && cur) { out.push(cur); cur = wd; } else cur = tr; }); out.push(cur); }); return out; };
+ const text = (t, o = {}) => { const size = o.size || 26, font = (o.bold ? 'bold ' : '') + (o.italic ? 'italic ' : '') + size + 'px ' + (o.serif ? SERIF : SANS), lh = Math.round(size * 1.42), ind = o.ind || 0, hang = o.hang || 0; const ls = lines(t, font, CW - ind - hang); y += o.before || 0; ls.forEach((l, i) => { if (y + lh > H - 110) page(); cx.font = font; cx.fillStyle = o.color || '#1d1d1d'; cx.fillText(l, M + ind + (i ? hang : 0), y + size); y += lh; }); };
+ const head = (t, lvl) => { if (y + 120 > H - 110) page(); text(t, lvl ? { size: 28, bold: true, before: 22, color: '#8a3b2e' } : { size: 34, bold: true, serif: true, before: 30 }); y += 6; };
+ const list = s => String(s || '').split('\n').filter(x => x.trim()).forEach(x => text('•  ' + x.trim(), { ind: 8, hang: 30 }));
+ const stSplit = s => { let a = String(s || '').split('\n'); if (a.length === 1) a = a[0].split(/\s(?=\d+\.\s)/); return a; }, steps = s => stSplit(s).filter(x => x.trim()).forEach(x => text(x.trim(), { ind: 8, hang: 36, before: 4 }));
+ page();
+ const im = await loadImg(imgSrc);
+ if (im && im.naturalWidth) { const bh = 620, sr = im.naturalWidth / im.naturalHeight, br = CW / bh; let sw = im.naturalWidth, sh = im.naturalHeight, sx = 0, sy = 0; if (sr > br) { sw = sh * br; sx = (im.naturalWidth - sw) / 2; } else { sh = sw / br; sy = (im.naturalHeight - sh) / 2; } try { cx.drawImage(im, sx, sy, sw, sh, M, y, CW, bh); y += bh + 34; } catch (e) {} }
+ text(r[2], { size: 50, bold: true, serif: true });
+ if (r[8]) text(r[8], { size: 26, italic: true, color: '#6b6b6b' });
+ text(r[0] + '  ·  ' + r[1] + '  ·  Servings: ' + r[3], { size: 24, color: '#6b6b6b', before: 6 });
+ if (r[7]) text(r[7], { size: 26, italic: true, before: 16 });
+ const subs = Array.isArray(r[10]) ? r[10] : [];
+ if (subs.length) {
+  head('Main ingredients'); list(r[4]);
+  subs.forEach(b => { head(b[0]); if (b[1]) { head('Ingredients', 1); list(b[1]); } if (b[2]) { head('Procedure', 1); steps(b[2]); } });
+  head('Dish procedure'); steps(r[5]);
+ } else { head('Ingredients'); list(r[4]); head('Procedure'); steps(r[5]); }
+ if (r[6]) text('Yield / portion: ' + r[6], { size: 26, bold: true, before: 26 });
+ if (plating) { head('Plating'); plating.forEach((p, i) => { head(['Fine dining', 'Bistro', 'Casual dining or Brasserie'][i], 1); p.forEach((t, j) => text((j + 1) + '. ' + t, { ind: 8, hang: 36, before: 4 })); }); }
+ pages.push(cv);
+ const jpgs = pages.map(c => { const d = atob(c.toDataURL('image/jpeg', 0.88).split(',')[1]), b = new Uint8Array(d.length); for (let i = 0; i < d.length; i++) b[i] = d.charCodeAt(i); return { b, w: W, h: H }; });
+ return pdfFromJpegs(jpgs, 595.28, 841.89);
+}
 function download(name, text, type = 'text/plain') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 const csv = rows => '\ufeff' + rows.map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
 const dl = (n, rows) => download(n, csv(rows), 'text/csv');
@@ -1514,7 +1563,7 @@ const A = {
  cnCancel: () => { ui.cn = null; render(); },
  cardBack: () => { ui.card = null; render(); },
  cardPrint: () => printArea('qsPrintCard'),
- rbDownload: () => { const r = window.QL_RECIPES && window.QL_RECIPES[+ui.rb.open]; if (!r) return; download(r[2].replace(/[^a-z0-9]+/gi, '-') + '.txt', r[2] + (r[8] ? '\n' + r[8] : '') + '\n' + r[0] + ' · ' + r[1] + ' · Servings: ' + r[3] + '\n\n' + (r[7] ? r[7] + '\n\n' : '') + (Array.isArray(r[10]) && r[10].length ? 'Main ingredients\n' + r[4] + '\n\n' + r[10].map(b => b[0] + (b[1] ? '\nIngredients\n' + b[1] : '') + (b[2] ? '\nProcedure\n' + b[2] : '')).join('\n\n') + '\n\nDish procedure\n' + r[5] : 'Ingredients\n' + r[4] + '\n\nProcedure\n' + r[5]) + '\n\nYield / portion: ' + r[6] + ((window.QL_PLATING || {})[r[0] + '|' + r[2]] ? '\n\nPlating\n' + window.QL_PLATING[r[0] + '|' + r[2]].map((p, i) => ['Fine dining', 'Bistro', 'Casual dining or Brasserie'][i] + '\n' + p.map((t, j) => (j + 1) + '. ' + t).join('\n')).join('\n\n') : '') + '\n\nQL Hospitality Group'); },
+ rbDownload: async btn => { const r = window.QL_RECIPES && window.QL_RECIPES[+ui.rb.open]; if (!r) return; const b = btn && btn.tagName ? btn : document.querySelector('[data-act="rbDownload"]'); if (b) b.disabled = true; try { const bytes = await recipePdf(r, r[9] ? rbSrc(r) : '', (window.QL_PLATING || {})[r[0] + '|' + r[2]]); download(r[2].replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') + '.pdf', bytes, 'application/pdf'); } catch (e) { toast(T('Could not make the PDF. Please try again.')); } finally { if (b) b.disabled = false; } },
  repPrint: () => printArea('qsReport'),
  rotaPrev: () => { ui.rotaWk = addDays(mondayOf(ui.rotaWk || QL.today()), -7); render(); },
  rotaNext: () => { ui.rotaWk = addDays(mondayOf(ui.rotaWk || QL.today()), 7); render(); },
