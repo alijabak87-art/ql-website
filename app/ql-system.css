@@ -505,3 +505,6 @@ tr.due td{background:rgba(214,137,16,.12)}
 .rb-plating{margin-top:18px;padding-top:14px;border-top:1px solid rgba(0,0,0,.08)}
 .rb-plating ol{margin:10px 0 0;padding-left:1.3em}
 .rb-plating li{margin:4px 0}
+.rb-subblock{margin:16px 0;padding:14px 16px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:rgba(0,0,0,.015)}
+.rb-subblock h4{margin:0 0 6px}.rb-subblock h5{margin:6px 0;font-size:.9rem;opacity:.75}
+.rb-main{margin:14px 0}

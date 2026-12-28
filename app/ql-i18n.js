@@ -1068,6 +1068,8 @@ const AR = {
 "Reason from the supplier (optional)": "السبب من المورد (اختياري)",
 "Order {no} now due {d}.": "الطلب {no} موعده الآن {d}.",
 "Daily receiving": "الاستلام اليومي",
+"You see only the pages and data of the department you pick.": "بتشوف بس صفحات وبيانات القسم يلّي بتختاره.",
+"Which department are you working in?": "بأي قسم عم تشتغل؟",
 "API key": "مفتاح API",
 "User name and password": "اسم المستخدم وكلمة المرور",
 "POS item name": "اسم صنف الـ POS",

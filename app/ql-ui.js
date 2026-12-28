@@ -379,11 +379,16 @@ scr('recipebooks', 'Recipe Books', null, () => {
  const q = String(f.q || '').toLowerCase();
  const rows = all.filter(([r]) => q ? (r[2] + ' ' + (r[8] || '') + ' ' + r[1]).toLowerCase().includes(q) : r[1] === sec);
  const r = f.open !== '' && f.open != null && R[+f.open] && R[+f.open][0] === book ? R[+f.open] : null;
+ /* main ingredients first, then each sub recipe in its own block with its ingredients and its own procedure, then the dish's procedure */
+ const ul = s => `<ul>${String(s || '').split('\n').filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, steps = s => `<p style="white-space:pre-line">${esc(s || '')}</p>`;
+ const rbBody = x => Array.isArray(x[10]) && x[10].length
+  ? `<div class="rb-main"><h4>${T('Main ingredients')}</h4>${ul(x[4])}</div>` + x[10].map(sb => `<section class="rb-subblock"><h4>${esc(sb[0])}</h4><div class="rb-cols"><div><h5>${T('Ingredients')}</h5>${ul(sb[1])}</div><div><h5>${T('Procedure')}</h5>${steps(sb[2])}</div></div></section>`).join('') + `<div class="rb-main"><h4>${T('Dish procedure')}</h4>${steps(x[5])}<p><b>${T('Yield / portion')}:</b> ${esc(x[6])}</p></div>`
+  : `<div class="rb-cols"><div><h4>${T('Ingredients')}</h4>${ul(x[4])}</div><div><h4>${T('Procedure')}</h4>${steps(x[5])}<p><b>${T('Yield / portion')}:</b> ${esc(x[6])}</p></div></div>`;
  const photo = x => (x[9] && rbSrc(x)) ? `<img src="${esc(rbSrc(x))}" alt="${esc(x[2])}" loading="lazy">` : `<span class="rb-ph" aria-hidden="true">${esc(x[2].trim().charAt(0))}</span>`;
  if (!all.length) return head('Recipe Books', intro, typeSel ? `<div class="qs-filters">${typeSel}</div>` : '') + panel(title, `<p class="qs-mute">${T('This book is being prepared. Its recipes will appear here when it is ready.')}</p>`);
  const PL_STY = ['Fine dining', 'Bistro', 'Casual dining or Brasserie'];
  const plating = x => { const P = window.QL_PLATING; if (!P) { loadPlating(); return ''; } const p = P[x[0] + '|' + x[2]]; if (!p) return ''; const st = Math.min(2, Math.max(0, +ui.rbPlate || 0)); return `<div class="rb-plating"><h4>${T('Plating')}</h4><p class="qs-mute">${T('Choose the plating style for your restaurant.')}</p><div class="qs-rowact">${PL_STY.map((l, i) => `<button type="button" class="qs-chip${i === st ? ' on' : ''}" data-ui-set="rbPlate" data-v="${i}">${T(l)}</button>`).join('')}</div><ol>${p[st].map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>`; };
- const detail = r ? `<article class="recipe-detail qs-panel" data-no-i18n><div class="rb-dhead">${photo(r)}<div><p class="qs-mute">${esc(T(r[1]))} · ${T('Servings')}: ${esc(r[3])}</p><h2>${esc(r[2])}</h2>${r[8] ? `<p class="rb-orig">${esc(r[8])}</p>` : ''}${r[7] ? `<p><i>${esc(r[7])}</i></p>` : ''}<div class="qs-rowact"><button type="button" class="sm" data-act="rbDownload">${T('Download recipe')}</button><button type="button" class="ghost sm" data-ui-set="rb.open" data-v="">${T('Back to the book')}</button></div></div></div><div class="rb-cols"><div><h4>${T('Ingredients')}</h4><ul>${String(r[4]).split('\n').map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><div><h4>${T('Procedure')}</h4><p style="white-space:pre-line">${esc(r[5])}</p><p><b>${T('Yield / portion')}:</b> ${esc(r[6])}</p></div></div>${plating(r)}${r[9] ? `<p class="qs-mute rb-credit">${T('Photo')}: ${esc(r[9])}</p>` : ''}</article>` : '';
+ const detail = r ? `<article class="recipe-detail qs-panel" data-no-i18n><div class="rb-dhead">${photo(r)}<div><p class="qs-mute">${esc(T(r[1]))} · ${T('Servings')}: ${esc(r[3])}</p><h2>${esc(r[2])}</h2>${r[8] ? `<p class="rb-orig">${esc(r[8])}</p>` : ''}${r[7] ? `<p><i>${esc(r[7])}</i></p>` : ''}<div class="qs-rowact"><button type="button" class="sm" data-act="rbDownload">${T('Download recipe')}</button><button type="button" class="ghost sm" data-ui-set="rb.open" data-v="">${T('Back to the book')}</button></div></div></div>${rbBody(r)}${plating(r)}</article>` : '';
  return head('Recipe Books', intro) +
   `<div class="qs-filters">${typeSel}<label>${T('Search this book')}<input type="search" data-ui="rb.q" value="${esc(f.q || '')}" placeholder="${esc(T('Search recipe...'))}"></label></div>` +
   `<h2 class="qs-h2">${esc(title)} <small class="qs-mute">${T('{n} recipes', {n: all.length})}</small></h2>` + detail +
@@ -1087,8 +1092,11 @@ const PF = [
  ['pf-accounting', 'Accounting', 'i-yield', 'P&L by month, labour cost, daily sales and purchases, the POS connection and the sales report.', [['pnl', 'P&L'], ['labour', 'Labour'], ['sales', 'Daily sales'], ['purchases', 'Daily purchases'], ['pos', 'POS connection'], ['salesrep', 'Sales report']]],
  ['pf-production', 'Production planner', 'i-pot', 'Batch recipes scaled to any quantity, logged with a lot number and a use-by date for traceability.', [['production', 'Production planner']]]
 ];
-const hubTab = s => { const t = (ui.hub || {})[s.key]; return s.hub.find(x => x[0] === t && S[x[0]]) ? t : s.hub[0][0]; };
-const hubHead = (s, t) => `<div class="qs-hub"><div class="qs-hubh"><p class="qs-eyebrow">${T('Platform')}</p><h1>${T(s.title)}</h1><p>${T(s.desc)}</p></div><div class="qs-hubtabs" role="tablist">${s.hub.filter(([k]) => S[k]).map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === t}" data-ui-set="hub.${s.key}" data-v="${k}">${T(l)}</button>`).join('')}</div></div>`;
+const hubTab = s => { const t = (ui.hub || {})[s.key]; return s.hub.find(x => x[0] === t && S[x[0]] && seeK(x[0])) ? t : (s.hub.find(x => S[x[0]] && seeK(x[0])) || s.hub[0])[0]; };
+/* pages by role: each role sees the pages of its own work; Owner, General Manager and Executive Chef see everything */
+const ROLE_HIDE = (() => { const head = ['pnl', 'labour', 'pos', 'score', 'users', 'billing', 'lists']; return {head, sous: [...head, 'sreport', 'purchases'], pm: ['pnl', 'labour', 'pos', 'score', 'sales', 'sreport', 'users', 'billing', 'lists', 'pf-operations', 'safety', 'rota', 'maint', 'pf-menu-planning', 'mains', 'subs', 'cards', 'allergens', 'seasonal', 'menueng', 'pf-production', 'production', 'recipebooks', 'foodcost', 'variance', 'events', 'yield', 'conversion']}; })();
+function seeK(k) { const h = ROLE_HIDE[role()] || []; if (h.includes(k)) return false; const s = S[k]; return s && s.hub ? s.hub.some(([x]) => S[x] && !h.includes(x)) : true; }
+const hubHead = (s, t) => `<div class="qs-hub"><div class="qs-hubh"><p class="qs-eyebrow">${T('Platform')}</p><h1>${T(s.title)}</h1><p>${T(s.desc)}</p></div><div class="qs-hubtabs" role="tablist">${s.hub.filter(([k]) => S[k] && seeK(k)).map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === t}" data-ui-set="hub.${s.key}" data-v="${k}">${T(l)}</button>`).join('')}</div></div>`;
 PF.forEach(([k, title, icon, desc, tabs]) => { scr(k, title, null, () => ''); Object.assign(S[k], {hub: tabs, desc, icon}); });
 
 
@@ -1217,11 +1225,11 @@ scr('trace', 'Traceability', null, () => {
 const GROUPS = ['overview', 'setup', 'recipes', 'daily', 'month', 'helpers'];
 const ICON = {dashboard: 'i-dash', account: 'i-team'};
 function navHtml() {
- const vis = k => S[k] && (!S[k].perm || can(S[k].perm));
+ const vis = k => S[k] && (!S[k].perm || can(S[k].perm)) && seeK(k);
  const link = k => `<a href="#app-${k}" data-k="${k}">${T(S[k].title)}</a>`;
  const top = (k, ic, l) => `<a href="#app-${k}" data-k="${k}" class="qs-top-link"><svg width="20" height="20"><use href="#${ic}"/></svg>${T(l)}</a>`;
  const open = ui.mdOpen !== false;
- return `<p class="qs-navh">${T('Platform')}</p><div class="qs-pfnav">` + top('overview', 'i-dash', 'Overview') + top('dashboard', 'i-chart', 'Dashboard') + PF.map(x => top(x[0], x[2], x[1])).join('') + (vis('score') ? top('score', 'i-chart', 'Restaurant score') : '') + top('recipebooks', 'i-pot', 'Recipe Books') + `</div>` +
+ return `<p class="qs-navh">${T('Platform')}</p><div class="qs-pfnav">` + top('overview', 'i-dash', 'Overview') + top('dashboard', 'i-chart', 'Dashboard') + PF.filter(x => seeK(x[0])).map(x => top(x[0], x[2], x[1])).join('') + (vis('score') ? top('score', 'i-chart', 'Restaurant score') : '') + (seeK('recipebooks') ? top('recipebooks', 'i-pot', 'Recipe Books') : '') + `</div>` +
   `<p class="qs-navh">${T('Workspace')}</p><div class="qs-mdl qs-sub">${['foodcost', 'variance', 'events'].filter(vis).map(link).join('')}</div>` +
   `<button type="button" class="qs-md" aria-expanded="${open}" data-act="mdToggle"><svg width="20" height="20"><use href="#i-items"/></svg><span>${T('Master Details')}</span><i class="arr" aria-hidden="true">▾</i></button>` +
   `<div class="qs-mdl"${open ? '' : ' hidden'}>${['howto', 'items', 'yield', 'conversion', 'lists', 'changes'].filter(vis).map(link).join('')}</div>` +
@@ -1260,8 +1268,12 @@ function animDash(v) {
  });
 }
 /* department: users see only their own department; owner, GM and Executive Chef can pick one or see all */
-const userDept = () => (ctx && ctx.u && !can('alldept') && ctx.u.dept) || '';
-const deptNow = () => userDept() || (can('alldept') ? (ui.dept || '') : '');
+/* department chosen at sign-in (L11): a user without a fixed department picks Kitchen, Bar or Barista; Owner, GM and Executive Chef can also pick All departments */
+const sessDept = () => { const s = QL.session(); return s && s.dept != null ? s.dept : null; };
+const userDept = () => { if (!ctx || !ctx.u || can('alldept')) return ''; return ctx.u.dept || (sessDept() && sessDept() !== 'all' ? sessDept() : ''); };
+const deptNow = () => userDept() || (can('alldept') ? (ui.dept != null ? ui.dept : (sessDept() && sessDept() !== 'all' ? sessDept() : '')) : '');
+const needDept = () => ctx && !(ctx.u.dept && !can('alldept')) && sessDept() == null && (W.settings.locations || []).length > 1;
+const deptPicker = () => `<div class="qs-lock qs-deptpick"><h2>${T('Which department are you working in?')}</h2><p>${T('You see only the pages and data of the department you pick.')}</p><div class="qs-actions">${(W0 || W).settings.locations.map(l => `<button type="button" data-act="deptPick" data-d="${esc(l)}">${esc(T(l))}</button>`).join('')}${can('alldept') ? `<button type="button" class="ghost" data-act="deptPick" data-d="all">${T('All departments')}</button>` : ''}</div></div>`;
 function render() {
  if (!ctx || W0) return;
  const dp = deptNow();
@@ -1282,8 +1294,9 @@ function renderView() {
  let s = S[cur];
  if (s && s.hub) { const t = hubTab(s); if (s.hub.length > 1) hubHtml = hubHead(s, t); s = S[t]; }
  if (gated) html = can('billing') ? billingHtml(true) : `<div class="qs-lock"><h2>${T('This workspace is waiting for its subscription.')}</h2><p>${T('Ask the owner to complete the payment.')}</p></div>`;
+ else if (needDept()) html = deptPicker();
  else if (!s) html = S.dashboard.render();
- else if (s.perm && !can(s.perm)) html = restricted();
+ else if ((s.perm && !can(s.perm)) || !seeK(s.key)) html = restricted();
  else { try { html = s.render(); } catch (e) { console.error(e); html = `<div class="qs-lock"><h2>${T('Something went wrong on this screen.')}</h2><pre class="qs-pre">${esc(e.message)}</pre></div>`; } }
  const v = $('qsView');
  const y = v.dataset.k === cur ? scrollY : 0;
@@ -1464,6 +1477,7 @@ const A = {
  /* the supplier said the order will be late: record the new delivery date and the reason; Receiving then expects it on the new date */
  poDelay: t => { const o = W.orders.find(x => x.id === t.dataset.id); if (!o) return; const nd = prompt(T('New delivery date (YYYY-MM-DD)'), o.deliver || QL.today()); if (nd == null) return; if (!/^\d{4}-\d{2}-\d{2}$/.test(nd.trim())) { toast(T('Write the date as YYYY-MM-DD, for example 2027-01-05.')); return; } const why = prompt(T('Reason from the supplier (optional)'), (o.delay && o.delay.reason) || ''); if (why == null) return; const was = (o.delay && o.delay.was) || o.deliver || ''; logChange('Purchasing', o.no, 'Delivery date (delayed)', o.deliver, nd.trim()); o.delay = {was, reason: why.trim(), at: Date.now()}; o.deliver = nd.trim(); save(); render(); toast(T('Order {no} now due {d}.', {no: o.no, d: o.deliver})); },
  seaOpen: t => { ui.curSea = t.dataset.id; render(); },
+ deptPick: t => { const s = QL.session() || {}; const d = t.dataset.d; QL.setSession({...s, dept: d}); if (can('alldept')) ui.dept = d === 'all' ? '' : d; render(); },
  altDel: t => { const it = W.items.find(x => x.id === t.dataset.item); if (!it) return; it.alts = (it.alts || []).filter(a => a.sup !== t.dataset.sup); logChange('Items', it.name, 'Other supplier removed', t.dataset.sup, ''); save(); render(); },
  poFill: () => { const rows = E.inv.rows.filter(r => r.order && !ui.po.lines.find(l => l.item === r.i.id)); if (!rows.length) { toast(T('Nothing below par.')); return; } rows.forEach(r => ui.po.lines.push({item: r.i.id, qty: r.order, price: r.uc})); render(); },
  waMark: t => { ui.waDone = ui.waDone || {}; ui.waDone[t.dataset.id] = 1; setTimeout(render, 50); },
@@ -1500,7 +1514,7 @@ const A = {
  cnCancel: () => { ui.cn = null; render(); },
  cardBack: () => { ui.card = null; render(); },
  cardPrint: () => printArea('qsPrintCard'),
- rbDownload: () => { const r = window.QL_RECIPES && window.QL_RECIPES[+ui.rb.open]; if (!r) return; download(r[2].replace(/[^a-z0-9]+/gi, '-') + '.txt', r[2] + (r[8] ? '\n' + r[8] : '') + '\n' + r[0] + ' · ' + r[1] + ' · Servings: ' + r[3] + '\n\n' + (r[7] ? r[7] + '\n\n' : '') + 'Ingredients\n' + r[4] + '\n\nProcedure\n' + r[5] + '\n\nYield / portion: ' + r[6] + ((window.QL_PLATING || {})[r[0] + '|' + r[2]] ? '\n\nPlating\n' + window.QL_PLATING[r[0] + '|' + r[2]].map((p, i) => ['Fine dining', 'Bistro', 'Casual dining or Brasserie'][i] + '\n' + p.map((t, j) => (j + 1) + '. ' + t).join('\n')).join('\n\n') : '') + '\n\nQL Hospitality Group'); },
+ rbDownload: () => { const r = window.QL_RECIPES && window.QL_RECIPES[+ui.rb.open]; if (!r) return; download(r[2].replace(/[^a-z0-9]+/gi, '-') + '.txt', r[2] + (r[8] ? '\n' + r[8] : '') + '\n' + r[0] + ' · ' + r[1] + ' · Servings: ' + r[3] + '\n\n' + (r[7] ? r[7] + '\n\n' : '') + (Array.isArray(r[10]) && r[10].length ? 'Main ingredients\n' + r[4] + '\n\n' + r[10].map(b => b[0] + '\nIngredients\n' + b[1] + '\nProcedure\n' + b[2]).join('\n\n') + '\n\nDish procedure\n' + r[5] : 'Ingredients\n' + r[4] + '\n\nProcedure\n' + r[5]) + '\n\nYield / portion: ' + r[6] + ((window.QL_PLATING || {})[r[0] + '|' + r[2]] ? '\n\nPlating\n' + window.QL_PLATING[r[0] + '|' + r[2]].map((p, i) => ['Fine dining', 'Bistro', 'Casual dining or Brasserie'][i] + '\n' + p.map((t, j) => (j + 1) + '. ' + t).join('\n')).join('\n\n') : '') + '\n\nQL Hospitality Group'); },
  repPrint: () => printArea('qsReport'),
  rotaPrev: () => { ui.rotaWk = addDays(mondayOf(ui.rotaWk || QL.today()), -7); render(); },
  rotaNext: () => { ui.rotaWk = addDays(mondayOf(ui.rotaWk || QL.today()), 7); render(); },
