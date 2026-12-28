@@ -14,7 +14,7 @@ QL.isSupply = it => !!it && it.cat === QL.SUPPLIES;
 QL.isBevLoc = loc => /bar|barista|beverage/i.test(String(loc || ''));
 QL.FREE_CAT = 'Welcome plate'; /* served on the house: costed, never sold */
 QL.isFree = m => !!m && m.cat === QL.FREE_CAT;
-QL.MENU_CATS = ['Welcome plate', 'Starters','Soups','Salads','Mains','Pasta & Risotto','Sides','Desserts','Bakery','Beverages','Others'];
+QL.MENU_CATS = ['Welcome plate', 'Starters','Soups','Salads','Mains','Pasta & Risotto','Sides','Desserts','Bakery','Beverages','Special dishes','Others'];
 QL.WASTE_REASONS = ['Spoilage / Expired','Over-production','Prep / Trim loss','Cooking error','Dropped / Damaged','Customer return','Other'];
 QL.COMP_REASONS = ['Guest recovery / complaint','VIP / Owner','Tasting / Menu trial','Marketing / Influencer','Birthday / Celebration','Other'];
 QL.DEPTS = ['Kitchen','Service','Management','Other'];
@@ -154,7 +154,7 @@ QL.blankWS = () => ({
  orders: [], grn: [], credits: [],
  equip: [{id: QL.uid(), name: 'Fridge 1', kind: 'chiller'}, {id: QL.uid(), name: 'Freezer 1', kind: 'freezer'}],
  repairs: [], maint: [], transfers: [],
- temps: [], checks: {}, haccp: [], prep: {}, covers: {}, events: [], rota: {}, leave: [], tasks: [], batches: [], fsLog: {}, cleanLog: {}, sops: {}, certs: [], sickCerts: [], log: [], seq: {}
+ temps: [], checks: {}, haccp: [], prep: {}, covers: {}, events: [], seasons: [], rota: {}, leave: [], tasks: [], batches: [], fsLog: {}, cleanLog: {}, sops: {}, certs: [], sickCerts: [], log: [], seq: {}
 });
 /* demo: a sample Lebanese restaurant so every screen can be tried hands-on (generic sample data, not a client) */
 QL.DEMO_V = 4;

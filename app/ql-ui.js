@@ -26,6 +26,7 @@ function loadWS() {
  /* edit list of 24 Dec: no "Staff meal" among complimentary reasons, a "Kitchen supplies" category for non-food items */
  const st = W.settings;
  if (!st.v28) { if (!(st.menuCats || []).includes(QL.FREE_CAT)) st.menuCats = [QL.FREE_CAT, ...(st.menuCats || [])]; st.v28 = 1; }
+ if (!st.v28b) { if (!(st.menuCats || []).includes('Special dishes')) { const c = [...(st.menuCats || [])], o = c.indexOf('Others'); c.splice(o < 0 ? c.length : o, 0, 'Special dishes'); st.menuCats = c; } st.v28b = 1; }
  if (!st.v24) { st.compReasons = (st.compReasons || []).filter(r => r !== 'Staff meal'); if (!(st.itemCats || []).includes(QL.SUPPLIES)) st.itemCats = [...(st.itemCats || []), QL.SUPPLIES]; st.v24 = 1; }
  /* the month always opens on the current month (the restaurant's local date); earlier months stay one pick away */
  st.month = QL.thisMonth();
@@ -947,6 +948,37 @@ scr('events', 'Events & Catering', null, () => {
   panel('New event', newForm) + (can('del') ? `<p><button type="button" class="ghost sm" data-del="events|@${ev.id}">${T('Delete this event')}</button></p>` : '');
 }, null, true);
 
+/* SEASONAL MENUS: a festive or seasonal menu (Ramadan, Eid, festive, summer...) built from Main recipes, live only between its dates */
+const SEA_TYPES = ['Ramadan / Iftar', 'Ramadan / Suhoor', 'Eid', 'Festive (Christmas & New Year)', "Valentine's", "Mother's Day", 'Summer', 'Winter', 'Spring', 'Autumn', 'Tasting menu', 'Business lunch', 'Brunch', 'Other'];
+const seaDl = () => `<datalist id="dlSeaTypes">${SEA_TYPES.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+const seaStatus = s => { const t = QL.today(); return s.start && t < s.start ? 'Upcoming' : s.end && t > s.end ? 'Ended' : 'Active'; };
+const seaBadge = s => { const st = seaStatus(s); return badge(st, st === 'Active' ? 'good' : st === 'Upcoming' ? 'gold' : ''); };
+scr('seasonal', 'Seasonal & special menus', 'recipes', () => {
+ W.seasons = W.seasons || []; const ss = W.seasons;
+ if (!ss.find(x => x.id === ui.curSea)) ui.curSea = (ss.find(x => seaStatus(x) === 'Active') || ss[ss.length - 1] || {}).id || '';
+ const s = ss.find(x => x.id === ui.curSea);
+ const intro = 'Build any seasonal or special menu (Ramadan, Eid, festive, tasting menu, business lunch...) from your Main recipes, with its start and end dates. It shows as active only between those dates. Pick à la carte (each dish at its own price) or a set menu (one price per cover).';
+ const newForm = addForm('season', field('Menu name', ainp('name', 'text', 'required placeholder="Ramadan iftar 2027"')) + field('Type', ainp('type', 'text', 'list="dlSeaTypes" placeholder="Ramadan, Festive, Tasting menu..."')) + field('Start date', ainp('start', 'date', 'required')) + field('End date', ainp('end', 'date', 'required')) + field('Pricing', asel('mode', [['alacarte', T('À la carte: each dish at its own price')], ['set', T('Set menu: one price per cover')]])) + field('Target food cost %', ainp('target', 'n', 'value="30"')), 'Create menu');
+ const list = ss.length ? tbl(['Menu name', 'Type', 'Start date', 'End date', 'Status', ['Dishes', 1]].map(c => Array.isArray(c) ? [T(c[0]), 1] : T(c)), ss.slice().sort((a, b) => String(b.start).localeCompare(String(a.start))).map(x => `<tr>${td(`<a href="#" data-act="seaOpen" data-id="${x.id}">${esc(x.name)}</a>`)}${td(esc(T(x.type)))}${td(esc(x.start))}${td(esc(x.end))}${td(seaBadge(x))}${td(x.lines.length, 1)}</tr>`)) : '';
+ if (!s) return head('Seasonal & special menus', intro) + seaDl() + panel('New seasonal menu', newForm);
+ const p = 'seasons|@' + s.id, tgt = N(s.target) || 0.3, set = s.mode === 'set';
+ const rows = s.lines.map(l => { const m = W.mains.find(x => x.id === l.dish); if (!m) return null; const cps = E.mc[m.id] ? E.mc[m.id].cps : 0, price = num(l.price) != null ? +l.price : N(m.price); return {l, m, cps, price, fc: price > 0 ? cps / price : null}; }).filter(Boolean);
+ rows.sort((a, b) => EV_COURSES.indexOf(a.l.course) - EV_COURSES.indexOf(b.l.course));
+ const cover = rows.reduce((t, r) => t + r.cps, 0), setP = N(s.setPrice), sugg = tgt ? cover / tgt : 0, fcSet = setP > 0 ? cover / setP : null;
+ const avgFc = (() => { const pr = rows.filter(r => r.price > 0); const c = pr.reduce((t, r) => t + r.cps, 0), v = pr.reduce((t, r) => t + r.price, 0); return v ? c / v : null; })();
+ const picker = `<form class="qs-add" data-act-form="seaAdd"><label>${T('Dish')}<select name="dish" required><option value="">${T('Choose a dish')}</option>${W.mains.filter(m => !s.lines.some(l => l.dish === m.id)).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label><label>${T('Course')}<select name="course">${EV_COURSES.map(c => `<option value="${esc(c)}">${esc(T(c))}</option>`).join('')}</select></label><button type="submit">${T('Add dish')}</button></form>`;
+ return seaDl() + head('Seasonal & special menus', intro, `<div class="qs-filters"><label>${T('Menu')}<select data-ui="curSea">${ss.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.name)} · ${esc(T(seaStatus(x)))}</option>`).join('')}</select></label></div>`) +
+  `<div class="qs-form2">` + field('Menu name', fin(p + '|name', s.name)) + field('Type', fin(p + '|type', s.type, '', ' list="dlSeaTypes"')) + field('Start date', fin(p + '|start', s.start, 'd')) + field('End date', fin(p + '|end', s.end, 'd')) + field('Pricing', fsel(p + '|mode', s.mode || 'alacarte', [['alacarte', T('À la carte: each dish at its own price')], ['set', T('Set menu: one price per cover')]])) + field('Target food cost %', `<input class="qs-in qs-num" data-p="${p}|target" data-t="n" data-pct="1" type="number" step="any" value="${+(tgt * 100).toFixed(2)}">`) + (set ? field(lab('Set price per cover', 1), fin(p + '|setPrice', s.setPrice, 'n', ` placeholder="${m2(sugg)}"`)) : '') + field('Notes', fin(p + '|note', s.note)) + `</div>` +
+  `<p>${seaBadge(s)} ${s.start && s.end ? T('Runs from {a} to {b}.', {a: esc(s.start), b: esc(s.end)}) : ''}</p>` +
+  `<h2 class="qs-printonly">${esc(s.name)} · ${esc(T(s.type))} · ${esc(s.start)} – ${esc(s.end)} · ${esc(ctx.r.name)}</h2>` +
+  (set ? kpis([[rows.length, 'Dishes'], [m2(cover), lab('Food cost per cover', 1)], [m2(sugg), lab('Suggested price per cover', 1)], [setP > 0 ? m2(setP) : '–', lab('Set price per cover', 1)], [setP > 0 ? m2(setP - cover) : '–', lab('Gross profit per cover', 1)], [fcSet == null ? '–' : pc(fcSet), 'Food Cost %', fcSet != null && fcSet > tgt ? 'warn' : '']])
+   : kpis([[rows.length, 'Dishes'], [avgFc == null ? '–' : pc(avgFc), 'Average food cost %', avgFc != null && avgFc > tgt ? 'warn' : ''], [pc(tgt), 'Target food cost %']])) +
+  panel('Menu dishes', picker + tbl(['Course', 'Dish', [lab('Cost per Serving', 1), 1], ...(set ? [] : [[lab('Menu price', 1), 1], ['Food Cost %', 1], [lab('Suggested Selling Price', 1), 1]]), ''].map(c => Array.isArray(c) ? [c[0].includes('(') ? c[0] : T(c[0]), 1] : T(c)),
+   rows.map(r => { const lp = p + '|lines|@' + r.l.id, over = r.fc != null && r.fc > tgt; return `<tr>${td(fsel(lp + '|course', r.l.course || 'Main course', EV_COURSES.map(c => [c, T(c)])))}${td(esc(r.m.name))}${td(m2(r.cps), 1)}${set ? '' : td(fin(lp + '|price', r.l.price, 'n', ` placeholder="${m2(N(r.m.price))}"`), 1) + td(r.fc == null ? '–' : `<span class="${over ? 'bad' : ''}">${pc(r.fc)}</span>`, 1) + td(m2(tgt ? r.cps / tgt : 0), 1)}${td(del(lp))}</tr>`; }),
+   {empty: 'Add dishes from Main recipes with the list above.', foot: set && rows.length ? `<tfoot><tr><td colspan="2">${T('Food cost per cover')}</td><td class="n"><b>${m2(cover)}</b></td><td></td></tr></tfoot>` : ''}) + `<p class="qs-mute">${T(set ? 'Each guest gets one portion of every dish, so the food cost per cover is the sum of the dishes.' : 'The menu price starts from the dish\'s selling price in Main recipes; type another price for this menu only.')}</p>`) +
+  panel('All seasonal menus', list) + panel('New seasonal menu', newForm) + (can('del') ? `<p><button type="button" class="ghost sm" data-del="${p}">${T('Delete this menu')}</button></p>` : '');
+}, null, true);
+
 /* STAFF ROTA: weekly shifts with scheduled labour cost against sales, and the vacation tracker */
 const ROTA_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const isoD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -1039,7 +1071,7 @@ scr('billing', 'Plan & billing', 'account', () => billingHtml(false), 'billing')
 const PF = [
  ['pf-operations', 'Operations', 'i-check', 'Food safety records, SOPs and certificates, the staff rota and equipment maintenance.', [['safety', 'Food Safety'], ['rota', 'Staff Rota'], ['maint', 'Maintenance']]],
  ['pf-ordering', 'Ordering', 'i-box', 'Purchase orders by email or WhatsApp, receiving, credit notes, price alerts, the order list and suppliers.', [['purchasing', 'Purchasing'], ['receiving', 'Receiving & credit notes'], ['dailyrecv', 'Daily receiving'], ['alerts', 'Price alerts'], ['history', 'Price history'], ['orders', 'Order list'], ['suppliers', 'Suppliers']]],
- ['pf-menu-planning', 'Menu Planning', 'i-plate', 'Recipe costing, sub recipes, recipe cards, the allergen matrix and menu engineering.', [['mains', 'Main recipes'], ['subs', 'Sub recipes'], ['cards', 'Recipe cards'], ['allergens', 'Allergen matrix'], ['menueng', 'Menu engineering']]],
+ ['pf-menu-planning', 'Menu Planning', 'i-plate', 'Recipe costing, sub recipes, recipe cards, the allergen matrix and menu engineering.', [['mains', 'Main recipes'], ['subs', 'Sub recipes'], ['cards', 'Recipe cards'], ['allergens', 'Allergen matrix'], ['seasonal', 'Seasonal & special menus'], ['menueng', 'Menu engineering']]],
  ['pf-inventory', 'Inventory', 'i-items', 'Monthly stock count, consumption, wastage and complimentary dishes.', [['inventory', 'Inventory'], ['consumption', 'Consumption'], ['wastage', 'Wastage'], ['comps', 'Complimentary']]],
  ['pf-accounting', 'Accounting', 'i-yield', 'P&L by month, labour cost, daily sales and purchases, the POS connection and the sales report.', [['pnl', 'P&L'], ['labour', 'Labour'], ['sales', 'Daily sales'], ['purchases', 'Daily purchases'], ['pos', 'POS connection'], ['salesrep', 'Sales report']]],
  ['pf-production', 'Production planner', 'i-pot', 'Batch recipes scaled to any quantity, logged with a lot number and a use-by date for traceability.', [['production', 'Production planner']]],
@@ -1265,6 +1297,7 @@ const ADD = {
  comp: f => { const d = findDish(f.dish); if (!d) return 'Dish not found in Main recipes.'; W.comps.push({id: uid(), date: f.date, dish: d.id, qty: num(f.qty), reason: f.reason, by: f.by}); },
  staff: f => { W.staff.push({id: uid(), name: f.name.trim(), pos: f.pos, dept: f.dept, salary: num(f.salary) ?? '', ss: num(f.ss) ?? '', allow: num(f.allow) ?? '', start: f.start, end: ''}); },
  extra: f => { if (!f.emp) return 'Add the employee to the roster first.'; W.extras.push({id: uid(), date: f.date, emp: f.emp, type: f.type, amount: num(f.amount), notes: f.notes}); },
+ season: f => { const id = uid(); W.seasons = W.seasons || []; W.seasons.push({id, name: f.name.trim(), type: String(f.type || '').trim() || 'Other', start: f.start || '', end: f.end || '', mode: f.mode === 'set' ? 'set' : 'alacarte', setPrice: '', target: num(f.target) != null ? num(f.target) / 100 : 0.3, note: '', lines: []}); ui.curSea = id; logChange('Seasonal menus', f.name, 'added', '', f.name); },
  event: f => { const id = uid(); W.events.push({id, style: EV_STYLES[f.style] ? f.style : 'course', venue: f.venue || '', name: f.name.trim(), date: f.date || '', guests: num(f.guests) ?? '', target: num(f.target) != null ? num(f.target) / 100 : 0.3, price: '', lines: []}); ui.curEv = id; },
  leave: f => { if (!f.staff || !f.from) return 'Pick the employee and the first day.'; if (f.to && f.to < f.from) return 'The last day is before the first day.'; W.leave.push({id: uid(), staff: f.staff, type: f.type || 'Annual', from: f.from, to: f.to || f.from, note: f.note || ''}); },
  prep: f => { const day = ui.prepDay || QL.today(); (W.prep[day] = W.prep[day] || []).push({id: uid(), what: f.what.replace(/\s*\(sub recipe\)$/i, ''), unit: f.unit, par: num(f.par) ?? '', onhand: num(f.onhand) ?? '', station: f.station, who: f.who, done: false}); },
@@ -1326,6 +1359,7 @@ function bind() {
    if (act === 'certAdd') W.certs.push({id: uid(), type: data.type, name: data.name, no: data.no || '', issue: data.issue || '', expiry: data.expiry || '', file});
    else { if (data.to && data.to < data.from) { toast(T('The last day is before the first day.')); return; } W.sickCerts.push({id: uid(), staff: data.staff, from: data.from, to: data.to || data.from, note: data.note || '', clinic: data.clinic || '', cleared: data.cleared || '', file}); W.leave.push({id: uid(), staff: data.staff, type: 'Sick', from: data.from, to: data.to || data.from, note: data.note || T('Sick leave')}); }
    if (!QL.LS.set(wsKey(), W)) { toast(T('This browser is out of storage. Remove large photos or files.')); return; } render(); toast(T('Saved.')); return; }
+  if (act === 'seaAdd') { const s = (W.seasons || []).find(x => x.id === ui.curSea); if (!s || !data.dish) return; s.lines.push({id: uid(), dish: data.dish, course: data.course || '', price: ''}); save(); render(); toast(T('Saved.')); return; }
   if (act === 'eventAdd') { const ev = W.events.find(x => x.id === ui.curEv); if (!ev || !data.dish) return; ev.lines.push({id: uid(), dish: data.dish, course: data.course || '', per: num(data.per) ?? '', portions: ''}); save(); render(); toast(T('Saved.')); return; }
  });
  root.addEventListener('click', async e => {
@@ -1379,6 +1413,7 @@ const A = {
  },
  /* the supplier said the order will be late: record the new delivery date and the reason; Receiving then expects it on the new date */
  poDelay: t => { const o = W.orders.find(x => x.id === t.dataset.id); if (!o) return; const nd = prompt(T('New delivery date (YYYY-MM-DD)'), o.deliver || QL.today()); if (nd == null) return; if (!/^\d{4}-\d{2}-\d{2}$/.test(nd.trim())) { toast(T('Write the date as YYYY-MM-DD, for example 2027-01-05.')); return; } const why = prompt(T('Reason from the supplier (optional)'), (o.delay && o.delay.reason) || ''); if (why == null) return; const was = (o.delay && o.delay.was) || o.deliver || ''; logChange('Purchasing', o.no, 'Delivery date (delayed)', o.deliver, nd.trim()); o.delay = {was, reason: why.trim(), at: Date.now()}; o.deliver = nd.trim(); save(); render(); toast(T('Order {no} now due {d}.', {no: o.no, d: o.deliver})); },
+ seaOpen: t => { ui.curSea = t.dataset.id; render(); },
  altDel: t => { const it = W.items.find(x => x.id === t.dataset.item); if (!it) return; it.alts = (it.alts || []).filter(a => a.sup !== t.dataset.sup); logChange('Items', it.name, 'Other supplier removed', t.dataset.sup, ''); save(); render(); },
  poFill: () => { const rows = E.inv.rows.filter(r => r.order && !ui.po.lines.find(l => l.item === r.i.id)); if (!rows.length) { toast(T('Nothing below par.')); return; } rows.forEach(r => ui.po.lines.push({item: r.i.id, qty: r.order, price: r.uc})); render(); },
  waMark: t => { ui.waDone = ui.waDone || {}; ui.waDone[t.dataset.id] = 1; setTimeout(render, 50); },
