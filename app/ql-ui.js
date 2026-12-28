@@ -487,6 +487,25 @@ scr('receiving', 'Receiving & credit notes', 'daily', () => {
   panel('Credit notes this month', tbl(['Credit note No.', 'Date', 'Supplier', 'Item Name', ['Qty', 1], [lab('Value', 1), 1], 'Reason', 'Document', ''].map(c => Array.isArray(c) ? [c[0].includes('(') ? c[0] : T(c[0]), 1] : T(c)), cns.map(c => `<tr>${td(esc(c.no))}${td(esc(c.date))}${td(esc(c.sup))}${td(esc(itemName(c.item)))}${td(q2(c.qty), 1)}${td(m2(c.value), 1)}${td(esc(T(c.reason)))}${td(c.file ? `<button class="ghost sm" data-cnfile="${c.id}">${esc(c.file.name)}</button>` : '–')}${td(del('credits|@' + c.id))}</tr>`), {empty: 'No credit notes this month.', foot: cns.length ? `<tfoot><tr><td colspan="5">${T('Total')}</td><td class="n"><b>${m2(cns.reduce((t, c) => t + N(c.value), 0))}</b></td><td colspan="3"></td></tr></tfoot>` : ''}));
 });
 
+/* DAILY RECEIVING: one sheet per day, filled from every saved receiving, ready to print or share for an inspection */
+scr('dailyrecv', 'Daily receiving', 'daily', () => {
+ const day = ui.drDay || QL.today();
+ const cnFor = (id, item) => W.credits.filter(c => c.grn === id && c.item === item).reduce((t, c) => t + N(c.value), 0);
+ const rows = [];
+ W.grn.filter(x => x.date === day).forEach(x => x.lines.forEach(l => { const it = E.itemBy[l.item]; rows.push({x, l, it, name: it ? it.name : '?'}); }));
+ rows.sort((a, b) => String(a.x.sup).localeCompare(String(b.x.sup)) || a.name.localeCompare(b.name));
+ const tot = rows.reduce((t, r) => t + N(r.l.qty) * N(r.l.price), 0), cn = rows.reduce((t, r) => t + cnFor(r.x.id, r.l.item), 0);
+ const sups = new Set(rows.map(r => r.x.sup)).size;
+ const days = [...new Set(W.grn.filter(x => E.inM(x.date)).map(x => x.date))].sort().reverse();
+ return head('Daily receiving', 'Everything received on one day, filled in by itself from each saved receiving and sorted by supplier and item. Pick a day, then print or share the sheet for an inspection.') +
+  panel('', `<div class="qs-filters"><label>${T('Day')}<input type="date" data-ui="drDay" value="${esc(day)}"></label>${days.length ? `<label>${T('Days with deliveries this month')}<select data-ui="drDay"><option value="">–</option>${days.map(x => `<option${x === day ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}</div>` +
+   `<p><b>${T('Receiving log')} · ${esc(day)}</b> · ${T('{n} lines from {s} suppliers', {n: rows.length, s: sups})}</p>` +
+   tbl(['Supplier', 'Delivery note no.', 'Supplier invoice no.', 'Order No.', 'GRN No.', 'Item Name', 'Unit', ['Received', 1], [lab('Unit Price', 1), 1], [lab('Total', 1), 1], [lab('Credit notes', 1), 1]].map(c => Array.isArray(c) ? [c[0].includes('(') ? c[0] : T(c[0]), 1] : T(c)),
+    rows.map(r => `<tr>${td(esc(r.x.sup))}${td(esc(r.x.dn || ''))}${td(esc(r.x.inv || ''))}${td(esc(r.x.orderNo || '–'))}${td(esc(r.x.no))}${td(esc(r.name))}${td(esc(r.it ? r.it.unit : ''))}${td(q2(N(r.l.qty)), 1)}${td(m2(N(r.l.price)), 1)}${td(m2(N(r.l.qty) * N(r.l.price)), 1)}${td((v => v ? m2(v) : '–')(cnFor(r.x.id, r.l.item)), 1)}</tr>`),
+    {empty: 'Nothing was received on this day.', foot: rows.length ? `<tfoot><tr><td colspan="9">${T('Total')}</td><td class="n"><b>${m2(tot)}</b></td><td class="n">${cn ? m2(cn) : '–'}</td></tr></tfoot>` : ''}) +
+   `<p class="qs-sign">${T('Received by')}: ____________________ &nbsp; ${T('Signature')}: ____________________ &nbsp; ${T('Checked by')}: ____________________</p>`);
+}, undefined, true);
+
 /* DAILY SALES */
 scr('sales', 'Daily sales', 'daily', () => {
  const rows = inMonth(W.sales), tot = rows.reduce((t, s) => t + E.saleValue(s), 0);
@@ -1017,7 +1036,7 @@ scr('billing', 'Plan & billing', 'account', () => billingHtml(false), 'billing')
 /* ---------- PLATFORM: the same sections as the public website, each one working on the workspace ---------- */
 const PF = [
  ['pf-operations', 'Operations', 'i-check', 'Food safety records, SOPs and certificates, the staff rota and equipment maintenance.', [['safety', 'Food Safety'], ['rota', 'Staff Rota'], ['maint', 'Maintenance']]],
- ['pf-ordering', 'Ordering', 'i-box', 'Purchase orders by email or WhatsApp, receiving, credit notes, price alerts, the order list and suppliers.', [['purchasing', 'Purchasing'], ['receiving', 'Receiving & credit notes'], ['alerts', 'Price alerts'], ['history', 'Price history'], ['orders', 'Order list'], ['suppliers', 'Suppliers']]],
+ ['pf-ordering', 'Ordering', 'i-box', 'Purchase orders by email or WhatsApp, receiving, credit notes, price alerts, the order list and suppliers.', [['purchasing', 'Purchasing'], ['receiving', 'Receiving & credit notes'], ['dailyrecv', 'Daily receiving'], ['alerts', 'Price alerts'], ['history', 'Price history'], ['orders', 'Order list'], ['suppliers', 'Suppliers']]],
  ['pf-menu-planning', 'Menu Planning', 'i-plate', 'Recipe costing, sub recipes, recipe cards, the allergen matrix and menu engineering.', [['mains', 'Main recipes'], ['subs', 'Sub recipes'], ['cards', 'Recipe cards'], ['allergens', 'Allergen matrix'], ['menueng', 'Menu engineering']]],
  ['pf-inventory', 'Inventory', 'i-items', 'Monthly stock count, consumption, wastage and complimentary dishes.', [['inventory', 'Inventory'], ['consumption', 'Consumption'], ['wastage', 'Wastage'], ['comps', 'Complimentary']]],
  ['pf-accounting', 'Accounting', 'i-yield', 'P&L by month, labour cost, daily sales and purchases, the POS connection and the sales report.', [['pnl', 'P&L'], ['labour', 'Labour'], ['sales', 'Daily sales'], ['purchases', 'Daily purchases'], ['pos', 'POS connection'], ['salesrep', 'Sales report']]],
