@@ -210,8 +210,7 @@ const HOW_LESSONS = [
  ['Accounting', 'Keep labour costs', 'pf-accounting.labour', R_MGR, ['Open LABOUR and add every employee once with salary, social security, allowances and start date.', 'Type an end date when someone leaves. Add overtime and bonuses as extras.']],
  ['Accounting', 'Read the P&L', 'pf-accounting.pnl', R_MGR, ['Open P&L. Sales, food cost, beverage cost, labour, repairs and kitchen supplies fill in by themselves.', 'Type the month\'s other bills in the white boxes.']],
  ['Production', 'Plan a batch and get a lot number', 'pf-production.production', R_KIT, ['Open PRODUCTION PLANNER and pick the sub recipe.', 'Type the number of batches; the quantities multiply.', 'Press Log this batch to get a lot number and expiry date for the label.']],
- ['Traceability', 'Trace a product', 'pf-traceability.trace', R_KIT, ['Open TRACEABILITY and search an item, lot or invoice number.', 'See where it came from and which batches and dishes it went into.']],
- ['Traceability', 'Check who changed what', 'pf-traceability.changes', R_MGR, ['Open CHANGES LOG to see every change, who made it and when.']],
+ ['Master Details', 'Check who changed what', 'changes', R_MGR, ['Open CHANGES LOG to see every change, who made it and when.']],
  ['Workspace', 'Read the food cost report', 'foodcost', R_MGR, ['Open FOOD COST and pick the month.', 'Each dish shows sold, complimentary and wastage cost; together they make the theoretical cost.', 'Compare the theoretical total with the actual cost from the stock count; the variance is the loss nobody recorded.']],
  ['Workspace', 'Find the cause of a variance', 'variance', R_MGR, ['Open VARIANCE.', 'Each item shows actual against theoretical usage. Red lines are losses.', 'Check the counts, recipes and wastage for the red items first.']],
  ['Workspace', 'Cost an event', 'events', R_MGR, ['Open EVENTS & CATERING and add the event: style, guests, date and target food cost %.', 'Add the dishes and quantity per guest.', 'Use the purchase list by supplier to order.']],
@@ -680,7 +679,7 @@ scr('safety', 'Food Safety', null, () => {
  } else if (tab === 'records') {
   const R = fsRecs(), cur = R.find(x => x.k === ui.fsRec) || R[0], groups = [...new Set(R.map(r => r.g))];
   body = `<p class="qs-mute">${T('Blank sheets to print and fill in by hand. Each sheet shows its limit and how it is used.')}</p>` + groups.map(g => `<h4 class="qs-sub">${T(g)}</h4><div class="fs-grid">${R.filter(r => r.g === g).map(r => `<button type="button" class="fs-card${r.k === cur.k ? ' on' : ''}" data-ui-set="fsRec" data-v="${r.k}"><b>${T(r.t)}</b>${r.lim ? `<small>${esc(r.lim)}</small>` : ''}</button>`).join('')}</div>`).join('') +
-   panel(T(cur.t), `<div class="fs-bar"><p>${cur.lim ? `<b>${T('Limit')}:</b> ${esc(cur.lim)}` : ''}</p>${fsBtns('rec', cur.k)}</div><div class="fs-sheetprev"><style>${sheetCss.replace(/body\{[^}]*\}/, '').replace(/@page\{[^}]*\}/, '')}</style>${recSheetHtml(cur)}</div>`);
+   panel(T(cur.t), `<div class="fs-bar"><p>${cur.lim ? `<b>${T('Limit')}:</b> ${esc(cur.lim)}` : ''}</p>${fsBtns('rec', cur.k)}</div><div class="fs-sheetprev"><style>${sheetCss.replace(/body\{[^}]*\}/, '').replace(/@page\{[^}]*\}/, '')}</style>${recSheetHtml(cur)}</div>`) + (cur.k === 'cook' ? batchPanel() : '');
  } else if (tab === 'sops') {
   const S = fsSops(), cur = S.find(x => x.k === ui.fsSop) || S[0], o = sopHtml(cur);
   body = `<p class="qs-mute">${T('Standard operating procedures with the same figures as the records and posters. You can edit the text for your kitchen.')}</p><div class="fs-grid">${S.map(s => `<button type="button" class="fs-card${s.k === cur.k ? ' on' : ''}" data-ui-set="fsSop" data-v="${s.k}"><b>${T(s.t)}</b><small>${(W.sops || {})[s.k] != null ? T('Edited') : T('Standard')}</small></button>`).join('')}</div>` +
@@ -1080,8 +1079,7 @@ const PF = [
  ['pf-menu-planning', 'Menu Planning', 'i-plate', 'Recipe costing, sub recipes, recipe cards, the allergen matrix and menu engineering.', [['mains', 'Main recipes'], ['subs', 'Sub recipes'], ['cards', 'Recipe cards'], ['allergens', 'Allergen matrix'], ['seasonal', 'Seasonal & special menus'], ['menueng', 'Menu engineering']]],
  ['pf-inventory', 'Inventory', 'i-items', 'Monthly stock count, consumption, wastage and complimentary dishes.', [['inventory', 'Inventory'], ['consumption', 'Consumption'], ['wastage', 'Wastage'], ['comps', 'Complimentary']]],
  ['pf-accounting', 'Accounting', 'i-yield', 'P&L by month, labour cost, daily sales and purchases, the POS connection and the sales report.', [['pnl', 'P&L'], ['labour', 'Labour'], ['sales', 'Daily sales'], ['purchases', 'Daily purchases'], ['pos', 'POS connection'], ['salesrep', 'Sales report']]],
- ['pf-production', 'Production planner', 'i-pot', 'Batch recipes scaled to any quantity, logged with a lot number and a use-by date for traceability.', [['production', 'Production planner']]],
- ['pf-traceability', 'Traceability', 'i-card', 'Every item traced from the supplier invoice and delivery note to the batch and the dish, with every change logged.', [['trace', 'Traceability'], ['changes', 'Changes log']]]
+ ['pf-production', 'Production planner', 'i-pot', 'Batch recipes scaled to any quantity, logged with a lot number and a use-by date for traceability.', [['production', 'Production planner']]]
 ];
 const hubTab = s => { const t = (ui.hub || {})[s.key]; return s.hub.find(x => x[0] === t && S[x[0]]) ? t : s.hub[0][0]; };
 const hubHead = (s, t) => `<div class="qs-hub"><div class="qs-hubh"><p class="qs-eyebrow">${T('Platform')}</p><h1>${T(s.title)}</h1><p>${T(s.desc)}</p></div><div class="qs-hubtabs" role="tablist">${s.hub.filter(([k]) => S[k]).map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === t}" data-ui-set="hub.${s.key}" data-v="${k}">${T(l)}</button>`).join('')}</div></div>`;
@@ -1098,8 +1096,7 @@ scr('overview', 'Overview', null, () => {
   'pf-menu-planning': [String(W.mains.length + W.subs.length), 'Recipes costed'],
   'pf-inventory': [m2(E.inv.closeVal) + ' ' + C(), 'Closing stock value'],
   'pf-accounting': [can('pl') ? m2(E.pnl.net[E.pnl.mi]) + ' ' + C() : pc(F.sales ? (F.actual > 0 ? F.actPct : F.theoPct) : null), can('pl') ? 'Net profit this month' : 'Food cost %'],
-  'pf-production': [String(lots), 'Batches this month'],
-  'pf-traceability': [String(inMonth(W.purchases).length), 'Invoice lines traced this month']
+  'pf-production': [String(lots), 'Batches this month']
  };
  const card = (href, icon, title, desc, f, l, chips) => `<article class="qs-pf"><a class="qs-pfmain" href="${href}"><span class="qs-pfic"><svg width="22" height="22"><use href="#${icon}"/></svg></span><h3>${T(title)}</h3><p>${T(desc)}</p><b class="qs-pffig">${f}</b><small>${T(l)}</small></a>${chips ? `<div class="qs-pfchips">${chips}</div>` : ''}</article>`;
  const cz = QL.CUISINES[W.settings.cuisine || (ctx.r && ctx.r.cuisine)] || QL.CUISINES.lebanese;
@@ -1108,6 +1105,47 @@ scr('overview', 'Overview', null, () => {
   PF.map(([k, title, icon, desc, tabs]) => card('#app-' + k, icon, title, desc, fig[k][0], fig[k][1], tabs.length > 1 ? tabs.filter(([t]) => S[t]).map(([t, l]) => `<a href="#app-${k}.${t}">${T(l)}</a>`).join('') : '')).join('') +
   card('#app-recipebooks', 'i-pot', 'Recipe Books', 'Professional recipes for your type of restaurant, with ingredients, quantities and method.', esc(T(cz.book)), 'Your recipe book', '') + `</div>`;
 });
+
+/* batches made in the kitchen: kept with the Cooking record, on screen only, so the printed sheet stays as it is */
+function batchPanel() {
+ const today = QL.today(), lots = (W.batches || []).slice().sort((a, b) => a.date < b.date ? 1 : -1);
+ return panel('Batches made (sub recipes)', `<p class="qs-mute">${T('Record each batch of a sub recipe when it is made. It gets a lot number and a use-by date. The printed Cooking record above stays as it is.')}</p>` +
+  `<form class="qs-add" data-act-form="batchAdd"><label>${T('Sub recipe')}<select name="sub" required>${W.subs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label><label>${T('Batches')}<input name="n" type="number" min="0.25" step="0.25" value="1" required></label><label>${T('Date')}<input name="date" type="date" value="${today}"></label><label>${T('Use by')}<input name="useBy" type="date" value="${addDays(today, 3)}"></label><button type="submit">${T('Record batch')}</button></form>` +
+  tbl(['Lot No.', 'Date', 'Sub recipe', ['Batches', 1], ['Yield (kg)', 1], [lab('Cost', 1), 1], 'Made by', 'Use by', 'Status', ''].map(c => Array.isArray(c) ? [c[0].includes('(') ? c[0] : T(c[0]), 1] : T(c)), lots.map(b => { const sb = E.subBy[b.sub], c = sb ? E.subCalc(sb) : {out: 0, total: 0}, exp = b.useBy && b.useBy < today; return `<tr>${td(esc(b.no))}${td(esc(b.date))}${td(esc(sb ? sb.name : '?'))}${td(q2(b.n), 1)}${td(q2(c.out * b.n / 1000), 1)}${td(m2(c.total * b.n), 1)}${td(esc(b.by || ''))}${td(fin('batches|@' + b.id + '|useBy', b.useBy, 'd'))}${td(badge(exp ? 'Expired' : 'In use', exp ? 'bad' : 'good'))}${td(del('batches|@' + b.id))}</tr>`; }), {empty: 'No batches recorded yet.'}));
+}
+
+/* RESTAURANT SCORE: one mark out of 100 for the month, from figures the system already has, worst part first */
+const lin = (v, good, bad) => v == null ? null : good < bad ? (v <= good ? 1 : v >= bad ? 0 : (bad - v) / (bad - good)) : (v >= good ? 1 : v <= bad ? 0 : (v - bad) / (good - bad));
+function scoreParts() {
+ const F = E.foodCost, P = E.pnl, mi = P.mi, sales = F.sales, fc = sales ? (F.actual > 0 ? F.actPct : F.theoPct) : null;
+ const tgts = W.mains.map(m => N(m.target)).filter(x => x > 0), fcT = tgts.length ? tgts.reduce((a, b) => a + b, 0) / tgts.length : 0.3;
+ const bevS = P.bev[mi], bev = bevS ? P.bcost[mi] / bevS : null, rev = P.rev[mi], lab = rev ? P.labour[mi] / rev : null, labT = N(W.settings.labourTarget) || 0.3;
+ const counted = E.inv.rows.some(r => r.chk === 'x' && num(r.r && r.r.count) != null) || F.actual > 0;
+ const unexpl = counted && sales ? Math.max(0, F.varV) / sales : null, waste = sales ? F.waste / sales : null;
+ const paid = W.mains.filter(m => !QL.isFree(m) && N(m.price) > 0), over = paid.filter(m => E.mc[m.id] && E.mc[m.id].over).length, overP = paid.length ? over / paid.length : null;
+ const certs = W.certs || [], t = QL.today(), expired = certs.filter(c => c.expiry && c.expiry < t).length, due = certsDue().length - expired;
+ const parts = [
+  ['Food cost %', 25, lin(fc, fcT, fcT + 0.1), fc == null ? T('No sales this month yet') : pc(fc) + ' · ' + T('target {t}', {t: pc(fcT)}), T('Check portions and the dishes above their target, and re-cost the ones whose prices went up.'), 'foodcost'],
+  ['Unexplained stock loss', 15, counted ? lin(unexpl, 0.01, 0.05) : 0, counted ? pc(unexpl) + ' ' + T('of sales') : T('Stock not counted this month'), counted ? T('Look at the items with the biggest variance: portions, waste not recorded, or receiving.') : T('Count the stock at month end so the real food cost can be measured.'), counted ? 'variance' : 'pf-inventory'],
+  ['Wastage', 10, lin(waste, 0.02, 0.06), waste == null ? '–' : pc(waste) + ' ' + T('of sales'), T('See which items are thrown away most, and order or prep less of them.'), 'pf-inventory'],
+  ['Labour cost %', 15, lin(lab, labT, labT + 0.1), lab == null ? '–' : pc(lab) + ' · ' + T('target {t}', {t: pc(labT)}), T('Match the rota to the busy days and keep overtime down.'), 'rota'],
+  ['Beverage cost %', 10, lin(bev, 0.25, 0.35), bev == null ? T('No beverage sales this month') : pc(bev) + ' · ' + T('target {t}', {t: pc(0.25)}), T('Check bar pours, recipes and prices.'), 'pf-accounting'],
+  ['Dishes above their target', 10, lin(overP, 0, 0.3), overP == null ? '–' : T('{n} of {m} dishes', {n: over, m: paid.length}), T('Raise the price or change the recipe of each dish above its target food cost.'), 'mains'],
+  ['Price alerts', 5, lin(E.alerts.length, 0, 5), String(E.alerts.length), T('Check each price rise with the supplier, or find another supplier.'), 'alerts'],
+  ['Certificates and licences', 5, expired ? 0 : due ? 0.5 : 1, expired ? T('{n} expired', {n: expired}) : due ? T('{n} expire within a month', {n: due}) : T('All valid'), T('Renew expired or expiring certificates before an inspection.'), 'safety'],
+  ['Stock count done', 5, counted ? 1 : 0, counted ? T('Done') : T('Not done yet'), T('Do the month-end stock count in Inventory.'), 'pf-inventory']
+ ].filter(p => p[2] != null && !(p[0] === 'Beverage cost %' && bev == null));
+ const max = parts.reduce((s, p) => s + p[1], 0), got = parts.reduce((s, p) => s + p[1] * p[2], 0);
+ return {parts, score: max ? Math.round(got / max * 100) : 0};
+}
+scr('score', 'Restaurant score', null, () => {
+ const {parts, score} = scoreParts(), tone = score >= 80 ? 'good' : score >= 60 ? '' : 'warn';
+ const rows = parts.slice().sort((a, b) => a[2] - b[2]);
+ return head('Restaurant score', 'One score out of 100 for the selected month, worked out from your food cost, stock, wastage, labour, menu, prices and food safety. The weakest parts come first, with what to work on.') +
+  kpis([[score + ' / 100', 'Restaurant score', tone], [String(rows.filter(r => r[2] < 0.5).length), 'Parts that need work']]) +
+  tbl(['Part', 'This month', ['Points', 1], 'What to work on', ''].map(c => Array.isArray(c) ? [T(c[0]), 1] : T(c)), rows.map(([n, w, s, fig, todo, to]) => `<tr>${td(`<b>${esc(T(n))}</b>`)}${td(esc(fig))}${td(`<span class="${s < 0.5 ? 'bad' : s < 1 ? '' : 'good'}">${Math.round(w * s)} / ${w}</span>`, 1)}${td(s < 1 ? esc(todo) : `<span class="qs-mute">${T('On target')}</span>`)}${td(`<a class="btn sm line" href="#app-${to}">${T('Open')}</a>`)}</tr>`)) +
+  `<p class="qs-mute">${T('Weights: food cost 25, unexplained stock loss 15, labour 15, wastage 10, beverage cost 10, dishes above target 10, price alerts 5, certificates 5, stock count 5. A part with no figure this month is left out and the score is worked out from the rest.')}</p>`;
+}, 'pl', true);
 
 /* PRODUCTION: batch recipes scaled to any quantity, logged with a lot number */
 scr('production', 'Production planner', null, () => {
@@ -1120,12 +1158,10 @@ scr('production', 'Production planner', null, () => {
   plan = `<div id="qsProd" class="qs-printable"><h2 class="qs-printonly">${esc(s.name)} × ${q2(n)}</h2>` + kpis([[q2(c.out * n / 1000) + ' kg', 'Yield'], [m2(c.total * n) + ' ' + C(), 'Batch cost'], [m2(c.perG * 1000) + ' ' + C(), 'Cost per kg']]) +
    tbl([T('Ingredient'), [T('Per batch (g)'), 1], [T('Needed (g)'), 1], [lab('Cost', 1), 1]], c.lines.map(l => `<tr>${td(esc(E.refName(l.r)))}${td(q2(l.q), 1)}${td(`<b>${q2(l.q * n)}</b>`, 1)}${td(m2(l.cost * n), 1)}</tr>`)) +
    (steps.length ? `<h3 class="qs-sub3">${T('Method')}</h3><ol class="qs-steps">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '') + `</div>` +
-   `<div class="qs-actions"><button type="button" data-act="prodLog">${T('Log this batch')}</button>${printBtn('qsProd')}</div>`;
+   `<div class="qs-actions">${printBtn('qsProd')}</div>`;
  }
- const lots = (W.batches || []).slice().sort((a, b) => a.date < b.date ? 1 : -1);
- return head('Production planner', 'Pick a sub recipe and the number of batches. The ingredients are scaled to the gram with their cost. Log the batch to give it a lot number and a use-by date for traceability.') +
-  panel('Plan a batch', `<div class="qs-form2">${field('Sub recipe', `<select data-ui="prod.sub">${W.subs.map(x => `<option value="${x.id}"${x.id === p.sub ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`)}${field('Batches', `<input type="number" min="0.25" step="0.25" data-ui="prod.n" value="${n}">`)}</div>` + plan) +
-  panel('Production log', tbl(['Lot No.', 'Date', 'Sub recipe', ['Batches', 1], ['Yield (kg)', 1], [lab('Cost', 1), 1], 'Made by', 'Use by', 'Status', ''].map(c => Array.isArray(c) ? [T(c[0]), 1] : T(c)), lots.map(b => { const sb = E.subBy[b.sub], c = sb ? E.subCalc(sb) : {out: 0, total: 0}, exp = b.useBy && b.useBy < today; return `<tr>${td(`<a href="#app-pf-traceability.trace" data-act="traceOpen" data-q="${esc(b.no)}">${esc(b.no)}</a>`)}${td(esc(b.date))}${td(esc(sb ? sb.name : '?'))}${td(q2(b.n), 1)}${td(q2(c.out * b.n / 1000), 1)}${td(m2(c.total * b.n), 1)}${td(esc(b.by || ''))}${td(fin('batches|@' + b.id + '|useBy', b.useBy, 'd'))}${td(badge(exp ? 'Expired' : 'In use', exp ? 'bad' : 'good'))}${td(del('batches|@' + b.id))}</tr>`; }), {empty: 'No batches logged yet.'}));
+ return head('Production planner', 'Pick a sub recipe and the number of batches. The ingredients are scaled to the gram with their cost. Record what was made, with its lot number and use-by date, under Food Safety, Records, Cooking record.') +
+  panel('Plan a batch', `<div class="qs-form2">${field('Sub recipe', `<select data-ui="prod.sub">${W.subs.map(x => `<option value="${x.id}"${x.id === p.sub ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`)}${field('Batches', `<input type="number" min="0.25" step="0.25" data-ui="prod.n" value="${n}">`)}</div>` + plan);
 });
 
 /* TRACEABILITY: from the supplier invoice and delivery note to the batch and the dish */
@@ -1179,10 +1215,10 @@ function navHtml() {
  const link = k => `<a href="#app-${k}" data-k="${k}">${T(S[k].title)}</a>`;
  const top = (k, ic, l) => `<a href="#app-${k}" data-k="${k}" class="qs-top-link"><svg width="20" height="20"><use href="#${ic}"/></svg>${T(l)}</a>`;
  const open = ui.mdOpen !== false;
- return `<p class="qs-navh">${T('Platform')}</p><div class="qs-pfnav">` + top('overview', 'i-dash', 'Overview') + top('dashboard', 'i-chart', 'Dashboard') + PF.map(x => top(x[0], x[2], x[1])).join('') + top('recipebooks', 'i-pot', 'Recipe Books') + `</div>` +
+ return `<p class="qs-navh">${T('Platform')}</p><div class="qs-pfnav">` + top('overview', 'i-dash', 'Overview') + top('dashboard', 'i-chart', 'Dashboard') + PF.map(x => top(x[0], x[2], x[1])).join('') + (vis('score') ? top('score', 'i-chart', 'Restaurant score') : '') + top('recipebooks', 'i-pot', 'Recipe Books') + `</div>` +
   `<p class="qs-navh">${T('Workspace')}</p><div class="qs-mdl qs-sub">${['foodcost', 'variance', 'events'].filter(vis).map(link).join('')}</div>` +
   `<button type="button" class="qs-md" aria-expanded="${open}" data-act="mdToggle"><svg width="20" height="20"><use href="#i-items"/></svg><span>${T('Master Details')}</span><i class="arr" aria-hidden="true">▾</i></button>` +
-  `<div class="qs-mdl"${open ? '' : ' hidden'}>${['howto', 'items', 'yield', 'conversion', 'lists'].filter(vis).map(link).join('')}</div>` +
+  `<div class="qs-mdl"${open ? '' : ' hidden'}>${['howto', 'items', 'yield', 'conversion', 'lists', 'changes'].filter(vis).map(link).join('')}</div>` +
   `<p class="qs-navh">${T('Account')}</p>${['users', 'billing'].filter(vis).map(link).join('')}`;
 }
 function shell() {
@@ -1355,6 +1391,7 @@ function bind() {
   if (f.dataset.addline) { const ref = findRef(data.ref); if (!ref) { toast(T('Item not found in ITEMS.')); return; } const {o} = walk(f.dataset.addline + '|lines', false); if (!o) return; if (f.dataset.addline.startsWith('subs') && ref === 'S:' + f.dataset.addline.split('@')[1]) { toast(T('Do not use a sub recipe inside itself.')); return; } (o.lines = o.lines || []).push({r: ref, q: num(data.q)}); logChange(screenOfPath(f.dataset.addline), o.name, 'line added', '', E.refName(ref) + ' ' + data.q + ' g'); save(); focusSig = `[data-addline] input[name=ref]`; render(); return; }
   const act = f.dataset.actForm;
   if (act === 'transfer') { const all = W, fi = all.items.find(i => i.id === data.from), ti = all.items.find(i => i.id === data.to), q = num(data.qty); if (!fi || !ti || fi === ti) { toast(T('Pick two different items.')); return; } if (!(q > 0)) { toast(T('Type the quantity.')); return; } const FE = QL.engine(all), uc = FE.ic[fi.id] ? FE.ic[fi.id].cur : N(fi.price), tc = FE.ic[ti.id] ? FE.ic[ti.id].cur : N(ti.price); const no = nextNo('tr', 'TR'), ref = uid(); all.transfers = all.transfers || []; all.transfers.push({id: ref, no, date: data.date || QL.today(), from: fi.id, to: ti.id, fromLoc: QL.locOf(all, fi), toLoc: QL.locOf(all, ti), qty: q, value: Math.round(q * uc * 100) / 100, note: data.note || '', by: ctx.u.name}); all.purchases.push({id: uid(), date: data.date || QL.today(), inv: no, item: fi.id, qty: -q, price: uc, src: 'tr', ref}, {id: uid(), date: data.date || QL.today(), inv: no, item: ti.id, qty: q, price: tc, src: 'tr', ref}); logChange('Inventory', fi.name + ' → ' + ti.name, 'transfer', '', q); save(); render(); toast(T('Transfer {no} saved.', {no})); return; }
+  if (act === 'batchAdd') { const s = E.subBy[data.sub]; if (!s) return; const n = Math.max(0.25, num(data.n) || 1), d = data.date || QL.today(); W.batches = W.batches || []; const no = nextNo('lot', 'LOT'); W.batches.push({id: uid(), no, date: d, sub: s.id, n, by: ctx.u.name, useBy: data.useBy || addDays(d, 3), note: ''}); logChange('Food Safety', s.name, 'batch recorded', '', no); save(); render(); toast(T('Batch {no} logged.', {no})); return; }
   if (act === 'altAdd') { const it = findItem(data.item), sup = String(data.sup || '').trim(); if (!it) { toast(T('Item not found in ITEMS.')); return; } if (!sup) return; if (sup.toLowerCase() === String(it.sup || '').trim().toLowerCase()) { toast(T('This is already the main supplier of this item. Change its price in the table above.')); return; } it.alts = (it.alts || []).filter(a => a.sup.toLowerCase() !== sup.toLowerCase()); it.alts.push({sup, unit: String(data.unit || '').trim() || it.unit, price: num(data.price) || 0, lead: num(data.lead) || 1}); ensureSupplier(sup); logChange('Items', it.name, 'Other supplier', '', sup); save(); render(); toast(T('Supplier added to {item}.', {item: it.name})); return; }
   if (act === 'poLine') { const it = findItem(data.item); if (!it) { toast(T('Item not found in ITEMS.')); return; } const ss = itemSources(it.id), src = ss.find(s => s.sup === data.sup) || ss[0]; ui.po.lines.push({item: it.id, qty: num(data.qty), sup: src ? src.sup : '', price: src ? src.price : E.ic[it.id].cur}); focusSig = '[data-act-form="poLine"] input[name=item]'; render(); return; }
   if (act === 'grnLine') { const it = findItem(data.item); if (!it) { toast(T('Item not found in ITEMS.')); return; } if (!ui.grn.sup) ui.grn.sup = it.sup || ''; ui.grn.lines.push({item: it.id, ordered: null, qty: num(data.qty), price: E.ic[it.id].cur}); render(); return; }
