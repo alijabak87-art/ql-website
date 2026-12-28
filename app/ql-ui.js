@@ -25,6 +25,7 @@ function loadWS() {
  Object.keys(b.settings).forEach(k => { if (W.settings[k] == null) W.settings[k] = b.settings[k]; });
  /* edit list of 24 Dec: no "Staff meal" among complimentary reasons, a "Kitchen supplies" category for non-food items */
  const st = W.settings;
+ if (!st.v28) { if (!(st.menuCats || []).includes(QL.FREE_CAT)) st.menuCats = [QL.FREE_CAT, ...(st.menuCats || [])]; st.v28 = 1; }
  if (!st.v24) { st.compReasons = (st.compReasons || []).filter(r => r !== 'Staff meal'); if (!(st.itemCats || []).includes(QL.SUPPLIES)) st.itemCats = [...(st.itemCats || []), QL.SUPPLIES]; st.v24 = 1; }
  /* the month always opens on the current month (the restaurant's local date); earlier months stay one pick away */
  st.month = QL.thisMonth();
@@ -307,10 +308,11 @@ function recipeEditor(kind) {
  const p = (isSub ? 'subs|@' : 'mains|@') + r.id, c = isSub ? E.subCalc(r) : E.mc[r.id];
  const lines = (r.lines || []).map((l, ix) => { const cl = c.lines[ix] || {g: 0, cost: 0}; return `<tr>${td(esc(E.refName(l.r)) + (l.r[0] === 'S' ? ' ' + badge('Sub recipes') : ''))}${td(esc(E.refName(l.r)), 0, 'qs-mute')}${td(fin(p + '|lines|' + ix + '|q', l.q, 'n'), 1)}${td(m4(cl.g), 1)}${td(m2(cl.cost), 1)}${td(can('del') ? `<button class="qs-x" data-delline="${p}|${ix}" aria-label="${esc(T('Delete'))}">×</button>` : '')}</tr>`; });
  const figs = isSub ? kpis([[m2(c.total), lab('Total Recipe Cost', 1)], [m2(c.perServ), lab('Cost per Serving', 1)], [pc(c.fc), 'Food Cost %'], [q2(c.raw), 'Raw Weight (g)'], [q2(c.out), 'Cooked Weight (g)'], [m4(c.perG), lab('Cost per gram', 1)]])
+  : c.free ? kpis([[m2(c.total), lab('Total Recipe Cost', 1)], [m2(c.cps), lab('Cost per plate', 1)], [q2(E.qtySold[r.id] || 0), 'Plates served this month'], [m2((E.qtySold[r.id] || 0) * c.cps), lab('Cost this month', 1)]])
   : kpis([[m2(c.total), lab('Total Recipe Cost', 1)], [m2(c.cps), lab('Cost per Serving', 1)], [pc(c.fc), 'Food Cost %', c.over ? 'warn' : ''], [c.sugg == null ? '–' : m2(c.sugg), lab('Suggested Selling Price', 1)], [N(r.price) > 0 ? m2(r.price - c.cps) : '–', lab('Gross profit per serving', 1)]]);
  const top = `<div class="qs-rec"><div class="qs-recf">` + field('Recipe Name:', fin(p + '|name', r.name)) + field('Number of Servings:', fin(p + '|serv', r.serv, 'n')) + field('Location:', fsel(p + '|loc', r.loc || locs()[0], locs())) +
-  field(isSub ? lab('Target Selling Price per Serving', 1) : lab('Selling Price per Serving', 1), fin(p + '|price', r.price, 'n')) +
-  (isSub ? field('Cooked Yield Weight (g):', fin(p + '|cooked', r.cooked, 'n')) : field('Target Food Cost %:', `<input class="qs-in" data-p="${p}|target" data-t="n" data-pct="1" type="number" step="any" value="${N(r.target) ? +(r.target * 100).toFixed(2) : ''}">`) + field('Menu Category:', fsel(p + '|cat', r.cat, ['', ...W.settings.menuCats]))) +
+  (!isSub && c.free ? field(lab('Selling Price per Serving', 1), `<span class="qs-mute">${T('On the house: guests don\'t pay for a welcome plate. Its cost still counts in stock and food cost.')}</span>`) : field(isSub ? lab('Target Selling Price per Serving', 1) : lab('Selling Price per Serving', 1), fin(p + '|price', r.price, 'n'))) +
+  (isSub ? field('Cooked Yield Weight (g):', fin(p + '|cooked', r.cooked, 'n')) : (c.free ? '' : field('Target Food Cost %:', `<input class="qs-in" data-p="${p}|target" data-t="n" data-pct="1" type="number" step="any" value="${N(r.target) ? +(r.target * 100).toFixed(2) : ''}">`)) + field('Menu Category:', fsel(p + '|cat', r.cat, ['', ...W.settings.menuCats]))) +
   `<div class="qs-alg"><b>${T('Allergens:')}</b> ${c.alg.length ? c.alg.map(a => `<span class="qs-b bad">${T(a)}</span>`).join(' ') : `<span class="qs-mute">${T('None')}</span>`}</div></div>` +
   `<div class="qs-photo">${r.photo ? `<img src="${r.photo}" alt="">` : `<span>${T('PHOTO')}</span>`}<label class="btn line qs-up">${T(r.photo ? 'Change photo' : 'Add photo')}<input type="file" accept="image/*" data-photo="${p}" hidden></label></div></div>`;
  return lists() + sel + top + figs +

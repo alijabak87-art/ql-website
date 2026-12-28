@@ -12,7 +12,9 @@ QL.ITEM_CATS = ['Poultry','Meat','Seafood','Dairy & Cheese','Eggs','Vegetables',
 QL.SUPPLIES = 'Kitchen supplies';
 QL.isSupply = it => !!it && it.cat === QL.SUPPLIES;
 QL.isBevLoc = loc => /bar|barista|beverage/i.test(String(loc || ''));
-QL.MENU_CATS = ['Starters','Soups','Salads','Mains','Pasta & Risotto','Sides','Desserts','Bakery','Beverages','Others'];
+QL.FREE_CAT = 'Welcome plate'; /* served on the house: costed, never sold */
+QL.isFree = m => !!m && m.cat === QL.FREE_CAT;
+QL.MENU_CATS = ['Welcome plate', 'Starters','Soups','Salads','Mains','Pasta & Risotto','Sides','Desserts','Bakery','Beverages','Others'];
 QL.WASTE_REASONS = ['Spoilage / Expired','Over-production','Prep / Trim loss','Cooking error','Dropped / Damaged','Customer return','Other'];
 QL.COMP_REASONS = ['Guest recovery / complaint','VIP / Owner','Tasting / Menu trial','Marketing / Influencer','Birthday / Celebration','Other'];
 QL.DEPTS = ['Kitchen','Service','Management','Other'];
@@ -353,7 +355,8 @@ QL.engine = function (W, opts = {}) {
   const cps = N(m.serv) > 0 ? total / m.serv : 0;
   const fc = N(m.price) > 0 ? cps / m.price : 0;
   const alg = [...new Set((m.lines || []).flatMap(l => algOf(l.r, new Set())))];
-  MC[m.id] = {lines, total, cps, fc, sugg: N(m.target) > 0 && cps > 0 ? cps / m.target : null, over: N(m.target) > 0 && N(m.price) > 0 && fc > m.target, alg: QL.ALG.filter(a => alg.includes(a))};
+  const free = QL.isFree(m);
+  MC[m.id] = {lines, total, cps, fc: free ? 0 : fc, free, sugg: !free && N(m.target) > 0 && cps > 0 ? cps / m.target : null, over: !free && N(m.target) > 0 && N(m.price) > 0 && fc > m.target, alg: QL.ALG.filter(a => alg.includes(a))};
  });
 
  /* RECIPE LINES: explode dishes sold + comps into raw grams for a period */
@@ -446,16 +449,16 @@ QL.engine = function (W, opts = {}) {
   E.compsM.forEach(c => compQ[c.dish] = (compQ[c.dish] || 0) + N(c.qty));
   E.wasteM.forEach(w => { const r = String(w.item); if (r.startsWith('M:')) wasteQ[r.slice(2)] = (wasteQ[r.slice(2)] || 0) + N(w.g); });
   const rows = W.mains.map(m => {
-   const c = MC[m.id], q = qtySold[m.id] || 0, price = N(m.price), sales = q * price, theo = q * c.cps;
+   const c = MC[m.id], q = qtySold[m.id] || 0, price = c.free ? 0 : N(m.price), sales = q * price, theo = q * c.cps;
    const cq = compQ[m.id] || 0, wq = wasteQ[m.id] || 0, compC = cq * c.cps, wasteC = wq * c.cps, theoAll = theo + compC + wasteC;
    const a = num(act[m.id]);
    const cm = price > 0 ? price - c.cps : null;
-   return {m, c, q, price, sales, cps: c.cps, theo, theoPct: sales ? theo / sales : null, cq, wq, compC, wasteC, theoAll, theoAllPct: sales ? theoAll / sales : null, act: a, actPct: a != null && sales ? a / sales : null, varV: a != null ? a - theo : null, varP: a != null && sales ? a / sales - theo / sales : null, cm, tm: cm == null ? null : q * cm};
+   return {m, c, free: c.free, q, price, sales, cps: c.cps, theo, theoPct: sales ? theo / sales : null, cq, wq, compC, wasteC, theoAll, theoAllPct: sales ? theoAll / sales : null, act: a, actPct: a != null && sales ? a / sales : null, varV: a != null ? a - theo : null, varP: a != null && sales ? a / sales - theo / sales : null, cm, tm: cm == null ? null : q * cm};
   });
-  const totQ = rows.reduce((t, r) => t + r.q, 0), totM = rows.reduce((t, r) => t + N(r.tm), 0);
-  const sold = rows.filter(r => r.q > 0).length, avgM = totQ ? totM / totQ : 0;
+  const paid = rows.filter(r => !r.free), totQ = paid.reduce((t, r) => t + r.q, 0), totM = paid.reduce((t, r) => t + N(r.tm), 0);
+  const sold = paid.filter(r => r.q > 0).length, avgM = totQ ? totM / totQ : 0;
   rows.forEach(r => {
-   r.mix = r.q && totQ ? r.q / totQ : null;
+   r.mix = !r.free && r.q && totQ ? r.q / totQ : null;
    r.pop = r.mix == null || !sold ? '' : (r.mix >= st.pop / sold ? 'High' : 'Low');
    r.prof = r.cm == null || r.mix == null ? '' : (r.cm >= avgM ? 'High' : 'Low');
    r.cls = !r.pop || !r.prof ? '' : (r.pop === 'High' ? (r.prof === 'High' ? 'STAR' : 'PLOWHORSE') : (r.prof === 'High' ? 'PUZZLE' : 'DOG'));
@@ -477,6 +480,7 @@ QL.engine = function (W, opts = {}) {
    r.cprof = r.cm == null || r.cavg == null ? '' : (r.cm >= r.cavg ? 'High' : 'Low');
    r.ccls = !r.cpop || !r.cprof ? '' : (r.cpop === 'High' ? (r.cprof === 'High' ? 'STAR' : 'PLOWHORSE') : (r.cprof === 'High' ? 'PUZZLE' : 'DOG'));
    r.action = {STAR: 'Keep & feature', PLOWHORSE: 'Re-cost / raise price', PUZZLE: 'Promote / reposition', DOG: 'Remove or redo'}[r.ccls] || '';
+   if (r.free) { r.cpop = r.cprof = r.ccls = ''; r.action = 'On the house: cost only'; }
    r.vsT = r.fcp == null || !N(r.m.target) ? '' : (r.fcp > r.m.target ? 'OVER' : 'OK');
   });
   return {rows, byCat};
