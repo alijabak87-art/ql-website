@@ -704,7 +704,7 @@ function sendSubMails(d,ownerDone){
 /* Card payment through Paddle (paddle.com), which sells the subscription for QL and pays out to the owner's bank.
    Fill these once the Paddle account is approved: the client-side token and the two price IDs come from the Paddle dashboard.
    The client-side token is made to be public, so nothing secret sits here. While any of them is empty, no checkout opens and sign-up works as before. */
-const PAYCFG={env:'sandbox',clientToken:'test_b1212e9c58b56f99b6ea810f34d',monthlyPriceId:'',yearlyPriceId:''};
+const PAYCFG={env:'sandbox',clientToken:'test_b1212e9c58b56f99b6ea810f34d',monthlyPriceId:'pri_01mb1cqxf4p9v8rbcc2pmr6hfd',yearlyPriceId:'pri_01mb1ct6b49rk151zmdz7rq189'};
 let payReady=null;
 function payLoad(){if(payReady)return payReady;payReady=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.paddle.com/paddle/v2/paddle.js';s.onload=()=>{try{if(PAYCFG.env==='sandbox')Paddle.Environment.set('sandbox');Paddle.Initialize({token:PAYCFG.clientToken,eventCallback:ev=>{if(ev&&ev.name==='checkout.completed')toast(document.documentElement.lang==='ar'?'تم الدفع. يُفعَّل اشتراكك خلال 24 ساعة.':'Payment received. Your subscription is activated within 24 hours.')}});ok()}catch(x){no(x)}};s.onerror=no;document.head.appendChild(s)});return payReady}
 function openPay(d,rid){
