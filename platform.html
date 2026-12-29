@@ -710,6 +710,8 @@ function payLoad(){if(payReady)return payReady;payReady=new Promise((ok,no)=>{co
 function openPay(d,rid){
  const price=d.plan==='yearly'?PAYCFG.yearlyPriceId:PAYCFG.monthlyPriceId;
  if(!PAYCFG.clientToken||!price)return;
+ /* while in sandbox, the test checkout opens only on a link ending in ?paytest, so real visitors never see a test payment */
+ if(PAYCFG.env==='sandbox'&&!/[?&]paytest\b/.test(location.search))return;
  payLoad().then(()=>Paddle.Checkout.open({items:[{priceId:price,quantity:1}],customer:{email:d.email},customData:{rid:rid||'',restaurant:d.restaurant,plan:d.plan,country:d.country},settings:{displayMode:'overlay',locale:document.documentElement.lang==='ar'?'ar':'en'}})).catch(()=>toast('The payment page could not open. Please try again in a minute.'));
 }
 $('fUp').addEventListener('submit',async e=>{
