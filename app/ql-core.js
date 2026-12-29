@@ -152,12 +152,12 @@ QL.blankWS = () => ({
  conv: [{id: QL.uid(), ing: 'Olive oil', qty: 1, from: 'l', to: 'g'}, {id: QL.uid(), ing: 'Flour (all-purpose)', qty: 2, from: 'cup (US)', to: 'g'}, {id: QL.uid(), ing: 'Milk (full fat)', qty: 500, from: 'g', to: 'ml'}],
  dens: QL.DENSITIES.map(([ing, d]) => ({id: QL.uid(), ing, d, link: '', note: ''})),
  orders: [], grn: [], credits: [],
- equip: [{id: QL.uid(), name: 'Fridge 1', kind: 'chiller'}, {id: QL.uid(), name: 'Freezer 1', kind: 'freezer'}],
+ equip: [], mEquip: [],
  repairs: [], maint: [], transfers: [],
  temps: [], checks: {}, haccp: [], prep: {}, covers: {}, events: [], seasons: [], rota: {}, leave: [], tasks: [], batches: [], fsLog: {}, cleanLog: {}, sops: {}, certs: [], sickCerts: [], log: [], seq: {}
 });
 /* demo: a sample Lebanese restaurant so every screen can be tried hands-on (generic sample data, not a client) */
-QL.DEMO_V = 4;
+QL.DEMO_V = 5;
 QL.demoWS = () => {
  const W = QL.blankWS(), today = QL.today(), mo = today.slice(0, 7), pm = QL.addMonths(mo, -1);
  let seed = 7; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
@@ -192,7 +192,6 @@ QL.demoWS = () => {
  I('lab', 'Labneh', 'Sample Dairy', 'Dairy & Cheese', 'kg', 6, '', '', 'Main Kitchen', ['Dairy']);
  I('mil', 'Milk, full fat', 'Sample Dairy', 'Dairy & Cheese', 'l', 1.4, '', '', 'Barista', ['Dairy']);
  I('cof', 'Coffee beans', 'Sample Coffee Roasters', 'Frozen & Others', 'kg', 22, '', '', 'Barista');
- W.equip.push({id: QL.uid(), name: 'Hot holding cabinet', kind: 'hot'}, {id: QL.uid(), name: 'Bar fridge', kind: 'chiller'});
  const SB = {};
  const sub = (key, name, cooked, lines, steps, loc = 'Main Kitchen') => { const s = {id: QL.uid(), name, loc, serv: 1, price: '', cooked, lines: lines.map(([k, q]) => ({r: (IT[k] ? 'I:' + IT[k].id : 'S:' + SB[k].id), q})), photo: '', steps}; W.subs.push(s); SB[key] = s; return s; };
  sub('hum', 'Hummus base', 1200, [['chk', 400], ['tah', 150], ['lem', 80], ['gar', 15], ['oli', 40], ['sal', 8]], 'Soak the chickpeas overnight and cook until very soft.\nBlend with tahini, lemon juice, garlic and salt until smooth.\nCool fast and keep at 5°C or below.');
@@ -268,7 +267,7 @@ QL.demoWS = () => {
  W.checks[today] = {open: QL.CHECKS.open.map((c, i) => i < QL.CHECKS.open.length - 2), openBy: 'Sous Chef (sample)'};
  W.checks[addD(today, -1)] = {open: QL.CHECKS.open.map(() => true), openBy: 'Sous Chef (sample)', close: QL.CHECKS.close.map(() => true), closeBy: 'Chef de Partie (sample)'};
  [addD(today, -1), today].forEach(d => W.equip.forEach((e, k) => { const t = e.kind === 'freezer' ? -20 : e.kind === 'hot' ? 68 : 3 + (k % 2); W.temps.push({id: QL.uid(), date: d, time: '08:15', unit: e.id, t, by: 'Sous Chef (sample)', action: ''}); }));
- W.temps.push({id: QL.uid(), date: today, time: '15:00', unit: W.equip[0].id, t: 7, by: 'Chef de Partie (sample)', action: 'Door left open. Moved high-risk food to Fridge 2, rechecked at 15:30: 4°C.'});
+ if (W.equip.length) W.temps.push({id: QL.uid(), date: today, time: '15:00', unit: W.equip[0].id, t: 7, by: 'Chef de Partie (sample)', action: 'Door left open. Moved high-risk food to Fridge 2, rechecked at 15:30: 4°C.'});
  W.haccp.push({id: QL.uid(), date: today, time: '11:20', type: 'cook', product: 'Chicken shawarma', t: 78, t2: '', t6: '', by: 'Chef de Partie (sample)', action: ''}, {id: QL.uid(), date: addD(today, -1), time: '16:00', type: 'cool', product: 'Hummus base', t: 60, t2: 19, t6: 4, by: 'Commis 1 (sample)', action: ''}, {id: QL.uid(), date: addD(today, -1), time: '09:05', type: 'recv_chill', product: 'Labneh (Sample Dairy)', t: 4, t2: '', t6: '', by: 'Sous Chef (sample)', action: ''});
  /* event */
  W.events.push({id: QL.uid(), style: 'buffet', venue: 'Private villa (sample)', name: 'Family lunch for 60 (sample)', date: addD(today, 9), guests: 60, target: 0.3, price: '', lines: [MN.hum, MN.fat, MN.sha, MN.grl].map(m => ({id: QL.uid(), dish: m.id, course: '', per: '', portions: ''}))});
