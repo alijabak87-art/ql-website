@@ -4,7 +4,10 @@
 const QL = window.QL, N = QL.N, num = QL.num, uid = QL.uid;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const T = (s, v) => window.QLI18N ? window.QLI18N.t(s, v) : String(s).replace(/\{(\w+)\}/g, (m, k) => v && v[k] != null ? v[k] : m);
+const T0 = (s, v) => window.QLI18N ? window.QLI18N.t(s, v) : String(s).replace(/\{(\w+)\}/g, (m, k) => v && v[k] != null ? v[k] : m);
+/* 29 Dec, Ali: in the Bar department Food cost reads Beverage cost */
+const barWord = t => t.replace(/FOOD COST/g, 'BEVERAGE COST').replace(/Food Cost/g, 'Beverage Cost').replace(/Food cost/g, 'Beverage cost').replace(/food cost/g, 'beverage cost').replace(/تكلفة الطعام/g, 'تكلفة المشروبات').replace(/كلفة الطعام/g, 'كلفة المشروبات');
+const T = (s, v) => { const t = T0(s, v); return window.__qlBar ? barWord(t) : t; };
 const m2 = v => v == null || v === '' || !isFinite(v) ? '–' : (+v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const m4 = v => v == null || v === '' || !isFinite(v) ? '–' : (+v).toFixed(4);
 const q2 = v => v == null || v === '' || !isFinite(v) ? '–' : (Math.round(v * 100) / 100).toLocaleString('en-US');
@@ -16,10 +19,13 @@ const C = () => W.settings.currency || 'USD';
 const role = () => ctx ? ctx.u.role : 'owner';
 const can = what => QL.can(role(), what);
 const wsKey = () => 'qls-ws-' + ctx.r.id;
+/* cloud: logins and shared data on the QL server (ql-cloud.js); the demo always stays in this browser */
+const cloud = () => !!(QL.cloud && QL.cloud.on && ctx && !ctx.demo);
+let cloudW = null, cloudRid = '', cloudBoot = false;
 function loadWS() {
- W = QL.LS.get(wsKey());
+ W = cloud() ? cloudW : QL.LS.get(wsKey());
  if (ctx.demo && W && W.demoV !== QL.DEMO_V) W = null;
- if (!W) { W = ctx.demo ? QL.demoWS() : QL.blankWS(); QL.LS.set(wsKey(), W); }
+ if (!W) { W = ctx.demo ? QL.demoWS() : QL.blankWS(); if (cloud()) { W.settings.country = ctx.r.country === 'LB' ? 'LB' : 'QA'; if (QL.CUISINES[ctx.r.cuisine]) W.settings.cuisine = ctx.r.cuisine; } else QL.LS.set(wsKey(), W); }
  const b = QL.blankWS();
  Object.keys(b).forEach(k => { if (W[k] == null) W[k] = b[k]; });
  Object.keys(b.settings).forEach(k => { if (W.settings[k] == null) W.settings[k] = b.settings[k]; });
@@ -31,10 +37,10 @@ function loadWS() {
  (W.items || []).forEach(itemPk);
  /* the month always opens on the current month (the restaurant's local date); earlier months stay one pick away */
  st.month = QL.thisMonth();
- QL.LS.set(wsKey(), W);
+ if (cloud()) { cloudW = W; QL.cloud.queue(W); } else QL.LS.set(wsKey(), W);
 }
 let W0 = null; /* the full workspace while a department view is being drawn */
-function save() { if (!QL.LS.set(wsKey(), W0 || W)) toast(T('This browser is out of storage. Remove large photos or files.')); }
+function save() { if (cloud()) { QL.cloud.queue(W0 || W); return; } if (!QL.LS.set(wsKey(), W0 || W)) toast(T('This browser is out of storage. Remove large photos or files.')); }
 const engine = () => (E = QL.engine(W));
 function logChange(screen, item, field, before, after) {
  if (String(before == null ? '' : before) === String(after == null ? '' : after)) return;
@@ -201,7 +207,7 @@ scr('dashboard', 'Dashboard', null, () => {
  tk.push(ticket('Net Sales', money(sales), '', vsLast(sales, PF.sales) || (sales ? T('No sales recorded last month.') : T('No sales recorded for this month.'))));
  if (pl) { const net = P.net[k]; tk.push(ticket('Net Profit', money(net), P.rev[k] || net ? (net >= 0 ? 'ok' : 'over') : '', delta(net, PP.net[pk]) || '&nbsp;')); }
  else tk.push(ticket('Items Below Par', String(inv.toOrder), inv.toOrder ? 'over' : 'ok', T('Order required')));
- /* food cost % for the kitchen and beverage cost % for the bar and barista, each from its own stock and sales */
+ /* food cost % for the kitchen and beverage cost % for the bar, each from its own stock and sales */
  const grpE = (pred, month) => QL.engine(QL.deptView(W, pred), {month}).foodCost;
  const isK = l => !QL.isBevLoc(l), KF = grpE(isK, E.mo), KP = grpE(isK, pm), BF = grpE(QL.isBevLoc, E.mo), BP = grpE(QL.isBevLoc, pm);
  const tgtOf = pred => { const t = W.mains.filter(m => pred(QL.locOf(W, m))).map(m => N(m.target)).filter(x => x > 0); return t.length ? t.reduce((a, b) => a + b, 0) / t.length : 0.3; };
@@ -252,17 +258,17 @@ scr('dashboard', 'Dashboard', null, () => {
 
 /* HOW TO USE: a training portal. Getting started in order, then one lesson per task, filtered by role */
 const HOW_START = [
- ['Lists & settings', 'app-lists', ['Open LISTS & SETTINGS.', 'Check the item categories, menu categories and locations (departments: Main Kitchen, Bar, Barista). Add or rename them to match your restaurant.', 'Pick the currency at the top of the screen (USD or QAR).', 'In FOOD SAFETY, HACCP reference, pick your country so the records, SOPs and posters use its limits.']],
+ ['Lists & settings', 'app-lists', ['Open LISTS & SETTINGS.', 'Check the item categories, menu categories and locations (departments: Main Kitchen and Bar). Add or rename them to match your restaurant.', 'Pick the currency at the top of the screen (USD or QAR).', 'In FOOD SAFETY, HACCP reference, pick your country so the records, SOPs and posters use its limits.']],
  ['Suppliers', 'app-pf-ordering.suppliers', ['Open SUPPLIERS and press Add supplier for each one.', 'Type the contact person, WhatsApp number and email: PURCHASING sends orders to them.', 'Under Delivery days and terms, set how often each supplier delivers, and a minimum order or monthly commitment if they have one.']],
  ['Items', 'app-items', ['Open ITEMS and add every product you buy: name, supplier, purchase unit, purchase price and the purchase qty in grams or ml.', 'Pick its category and location, and tick the allergens it contains.', 'Kitchen supplies such as gloves, chemicals and tissues go in the category Kitchen supplies; they count in the P&L, not in food cost.']],
  ['Yield test', 'app-yield', ['Open YIELD TEST.', 'For every item you trim or peel, type the AP weight (as bought) and the EP weight (after prep).', 'The yield and the EP cost per gram update in every recipe.']],
  ['Sub recipes, then main recipes', 'app-pf-menu-planning.subs', ['Open SUB RECIPES first and build every base you make in the kitchen: stocks, sauces, doughs, marinades. Type the cooked yield weight.', 'Then open MAIN RECIPES and build each dish from items and sub recipes, in grams.', 'Type the selling price and the target food cost %. The cost, food cost % and suggested price appear at once.']],
- ['Users & roles', 'app-users', ['Open USERS & ROLES and add up to 5 users with their email and a password.', 'Pick each user\'s role, and their department if they work only in the kitchen, the bar or the barista station.', 'Check the table of what each role can see. Only the owner, General Manager and Executive Chef see the P&L and salaries.']],
+ ['Users & roles', 'app-users', ['Open USERS & ROLES and add up to 7 users with their email and a password.', 'Pick each user\'s role, and their department if they work only in the kitchen or the bar.', 'Check the table of what each role can see. Only the owner, General Manager and Executive Chef see the P&L and salaries.']],
  ['Opening stock', 'app-pf-inventory.inventory', ['Pick the month you start in at the top of the screen.', 'Open INVENTORY and type the Opening Qty of every item, in its purchase unit, from a full count of the store.', 'Set a Par Level for the items you order often. From now on the stock moves by itself with purchases, sales and wastage.']]
 ];
-const R_ALL = ['owner', 'gm', 'exec', 'head', 'sous', 'pm'], R_MGR = ['owner', 'gm', 'exec'], R_KIT = ['owner', 'gm', 'exec', 'head', 'sous'], R_BUY = ['owner', 'gm', 'exec', 'head', 'pm'];
+const R_ALL = ['owner', 'gm', 'exec', 'head', 'sous', 'pm', 'bar'], R_MGR = ['owner', 'gm', 'exec'], R_KIT = ['owner', 'gm', 'exec', 'head', 'sous', 'bar'], R_BUY = ['owner', 'gm', 'exec', 'head', 'sous', 'pm', 'bar'];
 const HOW_LESSONS = [
- ['Dashboard', 'Read the dashboard', 'dashboard', R_ALL, ['Pick the month at the top.', 'Each ticket shows a figure and how it compares with last month. Green is on target, amber near the limit, red off target.', 'Food Cost % covers the kitchen and Beverage Cost % covers the bar and barista, each from its own stock and sales.', 'A banner on top warns of certificates that expire within a month, and of supplier commitments not reached near month end.']],
+ ['Dashboard', 'Read the dashboard', 'dashboard', R_ALL, ['Pick the month at the top.', 'Each ticket shows a figure and how it compares with last month. Green is on target, amber near the limit, red off target.', 'Food Cost % covers the kitchen and Beverage Cost % covers the bar, each from its own stock and sales.', 'A banner on top warns of certificates that expire within a month, and of supplier commitments not reached near month end.']],
  ['Operations', 'Print a food safety record sheet', 'pf-operations.safety', R_KIT, ['Open FOOD SAFETY, then the Records tab.', 'Pick the sheet, for example Walk-in chiller or Cooling process.', 'Press Print. The sheet shows its limit and How it\'s used at the bottom.', 'Fill it in by hand in the kitchen, and keep the signed sheets for inspections.']],
  ['Operations', 'Use and adjust an SOP', 'pf-operations.safety', R_KIT, ['Open FOOD SAFETY, then the SOPs tab, and pick the SOP.', 'The steps use the same figures as the records and posters.', 'Edit the text if your kitchen works differently, then press Print or Share.', 'Press Back to the standard text to undo your changes.']],
  ['Operations', 'Keep certificates and licences', 'pf-operations.safety', R_MGR, ['Open FOOD SAFETY, then Certificates.', 'Pick the type, type the holder, number, issue and expiry date, and attach the photo or PDF.', 'A certificate turns amber a month before it expires and red when it has expired; the Dashboard shows a banner too.']],
@@ -317,10 +323,10 @@ scr('items', 'Items', 'setup', () => {
  const rows = W.items.filter(i => (!f.q || (i.name + ' ' + i.sup).toLowerCase().includes(f.q.toLowerCase())) && (!f.cat || i.cat === f.cat) && (!f.sup || i.sup === f.sup) && (!f.loc || (i.loc || locs()[0]) === f.loc));
  const cats = W.settings.itemCats;
  return head('Items', 'Every purchased item with its supplier, pack size and price. Cost per gram works itself out.', `<button type="button" class="ghost" data-act="itemsCsv">${T('Export to Excel (CSV)')}</button>`) + lists() +
-  addForm('item', field('Item Name', ainp('name', 'text', 'required')) + field('Supplier / Source', ainp('sup', 'text', 'list="dlSup"')) + field('Alternative supplier (optional)', ainp('altsup', 'text', 'list="dlSup"')) + field(lab('Alternative price', 1), ainp('altprice', 'n')) + field('Alternative pre-order', asel('altlead', LEADS())) + field('Purchase Unit', asel('unit', puOpts(), 'kg', 'data-pu="1"')) + field('Purchase Qty', ainp('pq', 'n', 'value="1" min="0" data-pu="1"')) + `<span class="qs-pkszw" hidden>` + field('Size of each', `<span class="qs-pksz">${ainp('es', 'n', 'min="0" placeholder="400" data-pu="1"')}${asel('eu', euOpts(), 'g', 'data-pu="1"')}</span>`) + `</span>` + field('Weight (g or ml)', `<output class="qs-pkw" data-puw="1">1000 g</output>`) + field(lab('Purchase Price', 1), ainp('price', 'n')) + field('Category', asel('cat', cats)) + field('Location', asel('loc', locs())), 'Add item') +
+  addForm('item', field('Item Name', ainp('name', 'text', 'required')) + field('Supplier / Source', ainp('sup', 'text', 'list="dlSup"')) + field('Purchase Unit', asel('unit', puOpts(), 'kg', 'data-pu="1"')) + field('Purchase Qty', ainp('pq', 'n', 'value="1" min="0" data-pu="1"')) + `<span class="qs-pkszw" hidden>` + field('Size of each', `<span class="qs-pksz">${ainp('es', 'n', 'min="0" placeholder="400" data-pu="1"')}${asel('eu', euOpts(), 'g', 'data-pu="1"')}</span>`) + `</span>` + field('Weight (g or ml)', `<output class="qs-pkw" data-puw="1">1000 g</output>`) + field(lab('Purchase Price', 1), ainp('price', 'n')) + field('Category', asel('cat', cats)) + `<details class="qs-altadd"><summary>${T('+ Add alternative')}</summary><div class="qs-altaddf">` + field('Alternative supplier (optional)', ainp('altsup', 'text', 'list="dlSup"')) + field(lab('Alternative price', 1), ainp('altprice', 'n')) + field('Alternative pre-order', asel('altlead', LEADS())) + `</div></details>`, 'Add item') +
   `<div class="qs-filters"><label>${T('Search')}<input data-ui="itemsF.q" value="${esc(f.q)}"></label><label>${T('Category')}<select data-ui="itemsF.cat"><option value="">${T('All')}</option>${cats.map(c => `<option${c === f.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label><label>${T('Supplier')}<select data-ui="itemsF.sup"><option value="">${T('All')}</option>${supNames().map(c => `<option${c === f.sup ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>${locSel('itemsF.loc', f.loc)}<label>${T('Price alert limit')}<input class="qs-in qs-num" data-p="settings|alert" data-t="n" data-pct="1" type="number" step="any" value="${+(W.settings.alert * 100).toFixed(2)}"><small>%</small></label></div>` +
-  tbl(['Item Name', 'Supplier / Source', 'Pre-order', 'Alternative supplier', 'Purchase Unit', ['Purchase Qty', 1], ['Weight (g or ml)', 1], [lab('Purchase Price', 1), 1], [lab('AP Cost per Gram', 1), 1], 'Category', 'Location', [lab('Last Invoice Price', 1), 1], [lab('Current Price Used', 1), 1], ['Price Change %', 1], ...QL.ALG.map(a => T(a)), ''].map(c => Array.isArray(c) ? [T(c[0]), 1] : T(c)),
-   rows.map(i => { const c = E.ic[i.id], p = 'items|@' + i.id; return `<tr>${td(fin(p + '|name', i.name))}${td(fin(p + '|sup', i.sup, '', ' list="dlSup"'))}${td(fsel(p + '|lead', i.lead || '1', LEADS()))}${td((i.alts || []).map(a => `<span class="qs-alt">${esc(a.sup)} · ${m2(N(a.price))} <button type="button" class="qs-x" data-act="altDel" data-item="${i.id}" data-sup="${esc(a.sup)}" aria-label="${esc(T('Delete'))}">×</button></span>`).join('') + `<input class="qs-in" list="dlSup" data-altq="${i.id}" placeholder="${esc(T('+ Add (optional)'))}">`)}${td(fsel(p + '|unit', i.unit, puOpts()))}${td(`<span class="qs-pkq">${fin(p + '|pq', i.pq, 'n', ' min="0"')}${PU_W[i.unit] ? '' : `<small>×</small>${fin(p + '|es', i.es, 'n', ` min="0" placeholder="${esc(T('Size of each'))}" title="${esc(T('Size of each'))}"`)}${fsel(p + '|eu', i.eu || 'g', euOpts())}`}</span>`, 1)}${td((PU_W[i.unit] || N(i.es) > 0) && N(i.qty) > 0 ? `<b>${q2(N(i.qty))}</b> ${itemWU(i)}` : `<span class="qs-bad">${T('Add the size of each')}</span>`, 1)}${td(fin(p + '|price', i.price, 'n'), 1)}${td(m4(c.apG), 1)}${td(fsel(p + '|cat', i.cat, cats))}${td(fsel(p + '|loc', i.loc || locs()[0], locs()))}${td(c.last == null ? '–' : m2(c.last), 1)}${td(m2(c.cur), 1)}${td(c.chg == null ? '–' : `<span class="${Math.abs(c.chg) > W.settings.alert ? (c.chg > 0 ? 'bad' : 'good') : ''}">${pc(c.chg)}</span>`, 1)}${QL.ALG.map((a, k) => td(fchk(p + '|alg|' + k, i.alg && i.alg[k]), 0, 'c')).join('')}${td(del(p))}</tr>`; }),
+  tbl(['Item Name', 'Supplier / Source', 'Pre-order', 'Alternative supplier', 'Purchase Unit', ['Purchase Qty', 1], ['Weight (g or ml)', 1], [lab('Purchase Price', 1), 1], [lab('AP Cost per Gram', 1), 1], 'Category', [lab('Last Invoice Price', 1), 1], [lab('Current Price Used', 1), 1], ['Price Change %', 1], ...QL.ALG.map(a => T(a)), ''].map(c => Array.isArray(c) ? [T(c[0]), 1] : T(c)),
+   rows.map(i => { const c = E.ic[i.id], p = 'items|@' + i.id; return `<tr>${td(fin(p + '|name', i.name))}${td(fin(p + '|sup', i.sup, '', ' list="dlSup"'))}${td(fsel(p + '|lead', i.lead || '1', LEADS()))}${td((i.alts || []).map(a => `<span class="qs-alt">${esc(a.sup)} · ${m2(N(a.price))} <button type="button" class="qs-x" data-act="altDel" data-item="${i.id}" data-sup="${esc(a.sup)}" aria-label="${esc(T('Delete'))}">×</button></span>`).join('') + `<input class="qs-in" list="dlSup" data-altq="${i.id}" placeholder="${esc(T('+ Add (optional)'))}">`)}${td(fsel(p + '|unit', i.unit, puOpts()))}${td(`<span class="qs-pkq">${fin(p + '|pq', i.pq, 'n', ' min="0"')}${PU_W[i.unit] ? '' : `<small>×</small>${fin(p + '|es', i.es, 'n', ` min="0" placeholder="${esc(T('Size of each'))}" title="${esc(T('Size of each'))}"`)}${fsel(p + '|eu', i.eu || 'g', euOpts())}`}</span>`, 1)}${td((PU_W[i.unit] || N(i.es) > 0) && N(i.qty) > 0 ? `<b>${q2(N(i.qty))}</b> ${itemWU(i)}` : `<span class="qs-bad">${T('Add the size of each')}</span>`, 1)}${td(fin(p + '|price', i.price, 'n'), 1)}${td(m4(c.apG), 1)}${td(fsel(p + '|cat', i.cat, cats))}${td(c.last == null ? '–' : m2(c.last), 1)}${td(m2(c.cur), 1)}${td(c.chg == null ? '–' : `<span class="${Math.abs(c.chg) > W.settings.alert ? (c.chg > 0 ? 'bad' : 'good') : ''}">${pc(c.chg)}</span>`, 1)}${QL.ALG.map((a, k) => td(fchk(p + '|alg|' + k, i.alg && i.alg[k]), 0, 'c')).join('')}${td(del(p))}</tr>`; }),
    {cls: 'wide', empty: 'No items yet. Add your first item above.'}) + altPanel();
 });
 /* other suppliers that sell the same item, each with its own unit, price and pre-order time */
@@ -373,7 +379,7 @@ scr('lists', 'Lists & settings', 'setup', () => {
  return head('Lists & settings', 'Edit the dropdown lists and the limits used by the reports. One entry per line.') +
   `<div class="qs-g2">` + panel('Limits', `<div class="qs-form2">` + field('Currency (pick USD or QAR)', fsel('settings|currency', W.settings.currency, ['USD', 'QAR'])) + field('Price alert limit (%)', `<input class="qs-in" data-p="settings|alert" data-t="n" data-pct="1" type="number" step="any" value="${+(W.settings.alert * 100).toFixed(2)}">`) + field('Variance alert limit (% pts)', `<input class="qs-in" data-p="settings|varLimit" data-t="n" data-pct="1" type="number" step="any" value="${+(W.settings.varLimit * 100).toFixed(2)}">`) + field('Popularity factor', fin('settings|pop', W.settings.pop, 'n')) + `</div>`) +
   panel('Purchasing manager', `<div class="qs-form2">` + field('Name', fin('settings|pmName', W.settings.pmName)) + field('Email', fin('settings|pmEmail', W.settings.pmEmail, '', ' type="email"')) + field('Phone / WhatsApp', telIn({p: 'settings|pmPhone', v: W.settings.pmPhone, iso: W.settings.pmPhoneCc})) + `</div>`) + `</div>` +
-  `<div class="qs-g2">` + panel('Item categories', ta('itemCats', 'Category list')) + panel('Locations', ta('locations', 'Location list (main kitchen, bar, barista and any other)')) + panel('Menu categories', ta('menuCats', 'Menu Category list')) + panel('Wastage reasons', ta('wasteReasons', 'Reason (dropdown list)')) + panel('Complimentary reasons', ta('compReasons', 'Reason (dropdown list)')) + `</div>`;
+  `<div class="qs-g2">` + panel('Item categories', ta('itemCats', 'Category list')) + panel('Locations', ta('locations', 'Location list (main kitchen, bar and any other)')) + panel('Menu categories', ta('menuCats', 'Menu Category list')) + panel('Wastage reasons', ta('wasteReasons', 'Reason (dropdown list)')) + panel('Complimentary reasons', ta('compReasons', 'Reason (dropdown list)')) + `</div>`;
 });
 
 /* RECIPE EDITOR (sub + main) */
@@ -945,7 +951,7 @@ scr('pnl', 'P&L', 'cost', () => {
  const opex = QL.PL_ROWS.map(([k, l]) => k === 'h' ? hrow(l) : line(l, P.opex[k], AUTO[k] ? {} : {inp: k, html: /^o\d$/.test(k) ? fin('pl|' + P.y + '|names|' + k, P.names[k] || T(l)) : ''})).join('');
  return head('Profit & loss (P&L): month by month', 'Type the month\'s bills in the white boxes. Sales, cost of food and beverage, labour, repairs and kitchen supplies fill themselves from the other screens. The year follows the selected month, which is shaded. Empty boxes count as zero.') +
   `<div class="qs-tbl pl fit"><table><thead><tr>${th(T('Amounts in {c}', {c: C()}))}${M.map((b, k) => th(mn(k), 1)).join('')}${th(T('Year Total'), 1)}${th(T('% of Revenue'), 1)}</tr></thead><tbody>` +
-  hrow('REVENUE') + line('Food Sales (from DAILY SALES)', P.food) + line('Beverage Sales (from DAILY SALES, bar and barista)', P.bev) + line('Other Income (delivery fees, events...)', P.oth, {inp: 'other'}) + line('TOTAL REVENUE', P.rev, {cls: 'tot'}) +
+  hrow('REVENUE') + line('Food Sales (from DAILY SALES)', P.food) + line('Beverage Sales (from DAILY SALES, bar)', P.bev) + line('Other Income (delivery fees, events...)', P.oth, {inp: 'other'}) + line('TOTAL REVENUE', P.rev, {cls: 'tot'}) +
   hrow('COST OF SALES') + line('Cost of food (from FOOD COST)', P.fcost) + line('Food Cost % (of food sales)', pcts(P.fcost, P.food), {pct: 1, ytot: yt(P.food) ? yt(P.fcost) / yt(P.food) : null}) +
   line('Cost of beverage (from the bar\'s INVENTORY)', P.bcost) + line('Beverage Cost % (of beverage sales)', pcts(P.bcost, P.bev), {pct: 1, ytot: yt(P.bev) ? yt(P.bcost) / yt(P.bev) : null}) + line('GROSS PROFIT', P.gp, {cls: 'tot'}) +
   hrow('LABOUR (from LABOUR screen)') + line('Salaries', P.sal) + line('Social Security / Insurance', P.ss) + line('Allowances: Meals / Transport', P.al) + line('Overtime & Bonuses', P.ot) + line('TOTAL LABOUR', P.labour, {cls: 'tot'}) + line('Labour %', pcts(P.labour), {pct: 1, ytot: rev ? yt(P.labour) / rev : null}) +
@@ -1141,13 +1147,13 @@ scr('changes', 'Changes log', 'helpers', () => head('Changes log', 'Every change
 scr('users', 'Users & roles', 'account', () => {
  const r = ctx.r, users = r.users || [];
  const roles = QL.USER_ROLES.map(k => [k, T(QL.ROLES[k])]);
- const depts = W.settings.locations || [], deptSel = (u) => QL.can(u.role, 'alldept') ? `<span class="qs-mute">${T('All departments')}</span>` : `<select class="qs-in" data-udept="${u.id}"><option value="">${T('All departments')}</option>${depts.map(d => `<option value="${esc(d)}"${d === u.dept ? ' selected' : ''}>${esc(T(d))}</option>`).join('')}</select>`;
- const matrix = [['Dashboard and all daily screens', 1, 1, 1, 1, 1, 1], ['All departments (kitchen, bar, barista)', 1, 1, 1, 0, 0, 0], ['P&L and Labour (salaries)', 1, 1, 1, 0, 0, 0], ['Consumption', 1, 1, 1, 1, 1, 1], ['Delete items, recipes and rows', 1, 0, 1, 1, 0, 0], ['Users and subscription', 1, 0, 0, 0, 0, 0]];
- return head('Users & roles', 'Your subscription includes 5 users under the owner. Each user logs in with their own email and password. Give each user a department: they see only that department\'s items, recipes and figures. The owner, General Manager and Executive Chef see every department.') +
+ const depts = W.settings.locations || [], deptSel = (u) => QL.can(u.role, 'alldept') ? `<span class="qs-mute">${T('Switches between departments')}</span>` : u.role === 'bar' ? `<span class="qs-mute">${esc(T(depts.find(l => /bar/i.test(l)) || 'Bar'))}</span>` : `<select class="qs-in" data-udept="${u.id}">${depts.map(d => `<option value="${esc(d)}"${d === (u.dept || depts[0]) ? ' selected' : ''}>${esc(T(d))}</option>`).join('')}</select>`;
+ const matrix = [['Dashboard', 1, 1, 1, 1, 1, 1, 1], ['Ordering, items and suppliers', 1, 1, 1, 1, 1, 1, 1], ['Inventory and consumption', 1, 1, 1, 1, 1, 1, 1], ['Operations (food safety, rota, maintenance) and production', 1, 1, 1, 1, 1, 0, 1], ['Recipe cards and allergens', 1, 1, 1, 1, 1, 0, 1], ['Recipe costing, food cost and menu engineering', 1, 1, 1, 1, 0, 0, 1], ['Switch between departments (one at a time)', 1, 1, 1, 0, 0, 0, 0], ['Bar only (beverage cost included)', 0, 0, 0, 0, 0, 0, 1], ['P&L and Labour (salaries)', 1, 1, 1, 0, 0, 0, 0], ['Delete items, recipes and rows', 1, 0, 1, 1, 0, 0, 1], ['Users and subscription', 1, 0, 0, 0, 0, 0, 0]];
+ return head('Users & roles', 'Your subscription includes 7 users under the owner. Each user logs in with their own email and password. Give each user a department: they see only that department\'s items, recipes and figures. The owner, General Manager and Executive Chef can switch between departments, one at a time.') +
   `<div class="qs-g2">` + panel('Restaurant', `<div class="qs-form2">` + field('Restaurant name', `<input class="qs-in" data-acct="name" value="${esc(r.name)}"${ctx.demo ? ' disabled' : ''}>`) + field('Owner', `<input class="qs-in" data-acct="owner.name" value="${esc(r.owner.name)}"${ctx.demo ? ' disabled' : ''}>`) + `</div><p class="qs-mute">${esc(r.owner.email)}</p>`) +
   panel('What each role can do', tbl(['', ...['owner', ...QL.USER_ROLES].map(k => T(QL.ROLES[k]))].map(c => c), matrix.map(([l, ...v]) => `<tr>${td(T(l))}${v.map(x => td(x ? '✓' : '–', 0, 'c')).join('')}</tr>`), {cls: 'wide'})) + `</div>` +
-  panel(T('Users ({a} of {b})', {a: users.length, b: QL.MAX_USERS}), tbl(['Name', 'Email', 'Role', 'Department', ''].map(c => T(c)), users.map(u => `<tr>${td(esc(u.name))}${td(esc(u.email))}${td(`<select class="qs-in" data-urole="${u.id}">${roles.map(([k, l]) => `<option value="${k}"${k === u.role ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}${td(deptSel(u))}${td(`<div class="qs-rowact"><button class="ghost sm" data-upass="${u.id}">${T('New password')}</button><button class="qs-x" data-udel="${u.id}" aria-label="${esc(T('Remove'))}">×</button></div>`)}</tr>`), {empty: 'No users yet.'}) +
-   (users.length < QL.MAX_USERS && !ctx.demo ? `<form class="qs-add" data-act-form="userAdd"><label>${T('Name')}<input name="name" required></label><label>${T('Email')}<input name="email" type="email" required></label><label>${T('Role')}<select name="role">${roles.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label><label>${T('Department')}<select name="dept"><option value="">${T('All departments')}</option>${depts.map(d => `<option value="${esc(d)}">${esc(T(d))}</option>`).join('')}</select></label><label>${T('Password (at least 8 characters)')}<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label><button type="submit">${T('Add user')}</button></form>` : '')) +
+  panel(T('Users ({a} of {b})', {a: users.length, b: QL.MAX_USERS}), tbl(['Name', 'Email', 'Role', 'Department', ''].map(c => T(c)), users.map(u => `<tr>${td(esc(u.name))}${td(esc(u.email))}${td(cloud() ? esc(T(QL.ROLES[u.role])) : `<select class="qs-in" data-urole="${u.id}">${roles.map(([k, l]) => `<option value="${k}"${k === u.role ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}${td(deptSel(u))}${td(`<div class="qs-rowact"><button class="ghost sm" data-upass="${u.id}">${T('New password')}</button><button class="qs-x" data-udel="${u.id}" aria-label="${esc(T('Remove'))}">×</button></div>`)}</tr>`), {empty: 'No users yet.'}) +
+   (users.length < QL.MAX_USERS && !ctx.demo ? `<form class="qs-add" data-act-form="userAdd"><label>${T('Name')}<input name="name" required></label><label>${T('Email')}<input name="email" type="email" required></label><label>${T('Role')}<select name="role">${roles.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label><label>${T('Department')}<select name="dept">${depts.map((d, k) => `<option value="${esc(d)}"${k ? '' : ' selected'}>${esc(T(d))}</option>`).join('')}</select></label><label>${T('Password (at least 8 characters)')}<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label><button type="submit">${T('Add user')}</button></form>` : '')) +
   `<div class="qs-g2">` + panel('Login activity', tbl(['When', 'Name', 'Role'].map(c => T(c)), (r.logins || []).slice(0, 50).map(l => `<tr>${td(esc(new Date(l.at).toLocaleString()))}${td(esc(l.name))}${td(T(QL.ROLES[l.role]))}</tr>`), {empty: 'No logins yet.'})) +
   panel('Login emails to the owner', `<p class="qs-mute">${T('On the live system the owner gets an email each time anyone logs in, with the time. In this preview the emails are listed here and not sent.')}</p>` + tbl(['When', 'To', 'Message'].map(c => T(c)), (r.outbox || []).slice(0, 30).map(m => `<tr>${td(esc(new Date(m.at).toLocaleString()))}${td(esc(m.to))}${td(esc(m.body))}</tr>`), {empty: 'None yet.'})) + `</div>`;
 }, 'users');
@@ -1162,7 +1168,7 @@ function payDetailsHtml() {
 function billingHtml(gate) {
  const r = ctx.r, active = r.status === 'active';
  return head(gate ? 'Your workspace is almost ready' : 'Plan & billing', gate ? 'The system opens for subscribers. Pay for your plan and QL activates your workspace.' : 'Your subscription and how to pay.') +
-  `<div class="qs-g3">` + panel('Your plan', `<div class="qs-form2">` + field('Subscription', `<select class="qs-in" data-acct="plan"${ctx.demo ? ' disabled' : ''}><option value="monthly"${r.plan === 'monthly' ? ' selected' : ''}>${T('Monthly subscription: $49/month')}</option><option value="yearly"${r.plan === 'yearly' ? ' selected' : ''}>${T('Yearly subscription: $490/year')}</option></select>`) + `</div><p>${T('Status:')} ${badge(ctx.demo ? 'Demo' : active ? 'Active' : 'Waiting for payment', active ? 'good' : 'gold')}</p><p class="qs-mute">${T('Includes the owner and 5 users.')}</p>`) +
+  `<div class="qs-g3">` + panel('Your plan', `<div class="qs-form2">` + field('Subscription', `<select class="qs-in" data-acct="plan"${ctx.demo ? ' disabled' : ''}><option value="monthly"${r.plan === 'monthly' ? ' selected' : ''}>${T('Monthly subscription: $49/month')}</option><option value="yearly"${r.plan === 'yearly' ? ' selected' : ''}>${T('Yearly subscription: $490/year')}</option></select>`) + `</div><p>${T('Status:')} ${badge(ctx.demo ? 'Demo' : active ? 'Active' : 'Waiting for payment', active ? 'good' : 'gold')}</p><p class="qs-mute">${T('Includes the owner and 7 users.')}</p>`) +
   panel('How to pay', `<ol class="qs-ul"><li>${T('Pay by bank transfer or Wish Money.')}</li><li>${T('Next step: your subscription is activated within 24 hours of payment, and your workspace opens.')}</li></ol>${payDetailsHtml()}`) +
   panel('Preview', `<p class="qs-mute">${T('This is a preview without the payment server. To see the full system now, open the free demo.')}</p><div class="qs-actions">${!ctx.demo ? `<button type="button" class="ghost" data-act="openDemo">${T('Open the free demo')}</button>` : ''}</div>`) + `</div>`;
 }
@@ -1179,8 +1185,9 @@ const PF = [
 ];
 const hubTab = s => { const t = (ui.hub || {})[s.key]; return s.hub.find(x => x[0] === t && S[x[0]] && seeK(x[0])) ? t : (s.hub.find(x => S[x[0]] && seeK(x[0])) || s.hub[0])[0]; };
 /* pages by role: each role sees the pages of its own work; Owner, General Manager and Executive Chef see everything */
-const ROLE_HIDE = (() => { const head = ['pnl', 'labour', 'pos', 'score', 'users', 'billing', 'lists']; return {head, sous: [...head, 'sreport', 'purchases'], pm: ['pnl', 'labour', 'pos', 'score', 'sales', 'sreport', 'users', 'billing', 'lists', 'pf-operations', 'safety', 'rota', 'maint', 'pf-menu-planning', 'mains', 'subs', 'cards', 'allergens', 'seasonal', 'menueng', 'pf-production', 'production', 'recipebooks', 'foodcost', 'variance', 'events', 'yield', 'conversion']}; })();
-function seeK(k) { const h = ROLE_HIDE[role()] || []; if (h.includes(k)) return false; const s = S[k]; return s && s.hub ? s.hub.some(([x]) => S[x] && !h.includes(x)) : true; }
+const ROLE_HIDE = (() => { const head = ['pnl', 'labour', 'pos', 'score', 'users', 'billing', 'lists']; return {head, bar: ['pnl', 'labour', 'pos', 'score', 'users', 'billing', 'lists'], sous: [...head, 'sales', 'salesrep', 'foodcost', 'variance', 'menueng', 'mains', 'subs', 'costing', 'seasonal', 'events'], pm: ['pnl', 'labour', 'pos', 'score', 'sales', 'salesrep', 'users', 'billing', 'lists', 'pf-operations', 'safety', 'rota', 'maint', 'pf-menu-planning', 'mains', 'subs', 'cards', 'allergens', 'seasonal', 'menueng', 'pf-production', 'production', 'recipebooks', 'foodcost', 'variance', 'events', 'yield', 'conversion']}; })();
+const BAR_HIDE = ['recipebooks', 'events']; /* 29 Dec, Ali: kitchen-only pages are hidden in the Bar department */
+function seeK(k) { const h = [...(ROLE_HIDE[role()] || []), ...(window.__qlBar ? BAR_HIDE : [])]; if (h.includes(k)) return false; const s = S[k]; return s && s.hub ? s.hub.some(([x]) => S[x] && !h.includes(x)) : true; }
 const hubHead = (s, t) => `<div class="qs-hub"><div class="qs-hubh"><p class="qs-eyebrow">${T('Platform')}</p><h1>${T(s.title)}</h1><p>${T(s.desc)}</p></div><div class="qs-hubtabs" role="tablist">${s.hub.filter(([k]) => S[k] && seeK(k)).map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === t}" data-ui-set="hub.${s.key}" data-v="${k}">${T(l)}</button>`).join('')}</div></div>`;
 PF.forEach(([k, title, icon, desc, tabs]) => { scr(k, title, null, () => ''); Object.assign(S[k], {hub: tabs, desc, icon}); });
 
@@ -1353,15 +1360,19 @@ function animDash(v) {
  });
 }
 /* department: users see only their own department; owner, GM and Executive Chef can pick one or see all */
-/* department chosen at sign-in (L11): a user without a fixed department picks Kitchen, Bar or Barista; Owner, GM and Executive Chef can also pick All departments */
+/* department chosen at sign-in (L11): a user without a fixed department picks Main Kitchen or Bar; Owner, GM and Executive Chef can also pick All departments */
 const sessDept = () => { const s = QL.session(); return s && s.dept != null ? s.dept : null; };
-const userDept = () => { if (!ctx || !ctx.u || can('alldept')) return ''; return ctx.u.dept || (sessDept() && sessDept() !== 'all' ? sessDept() : ''); };
-const deptNow = () => userDept() || (can('alldept') ? (ui.dept != null ? ui.dept : (sessDept() && sessDept() !== 'all' ? sessDept() : '')) : '');
-const needDept = () => ctx && !(ctx.u.dept && !can('alldept')) && sessDept() == null && (W.settings.locations || []).length > 1;
+const userDept = () => { if (!ctx || !ctx.u || can('alldept')) return ''; if (role() === 'bar') { const b = ((W0 || W).settings.locations || []).find(l => /bar/i.test(l)); if (b) return b; } return ctx.u.dept || ((W0 || W).settings.locations || [])[0] || ''; };
+const deptNow = () => userDept() || (can('alldept') ? (ui.dept ? ui.dept : (ctx.u.dept || ((W0 || W).settings.locations || [])[0] || '')) : '');
+const needDept = () => false; /* 29 Dec, Ali: no picker; the department comes from the user who signs in */
 const deptPicker = () => `<div class="qs-lock qs-deptpick"><h2>${T('Which department are you working in?')}</h2><p>${T('You see only the pages and data of the department you pick.')}</p><div class="qs-actions">${(W0 || W).settings.locations.map(l => `<button type="button" data-act="deptPick" data-d="${esc(l)}">${esc(T(l))}</button>`).join('')}${can('alldept') ? `<button type="button" class="ghost" data-act="deptPick" data-d="all">${T('All departments')}</button>` : ''}</div></div>`;
+/* 29 Dec, Ali: no Barista department; anything saved under it moves to Bar */
+function dropBarista() { const L = W.settings && W.settings.locations; if (!L || !L.includes('Barista')) return; W.settings.locations = L.filter(l => l !== 'Barista'); Object.values(W).forEach(v => { if (Array.isArray(v)) v.forEach(o => { if (o && o.loc === 'Barista') o.loc = 'Bar'; }); }); if (ui.dept === 'Barista') ui.dept = ''; try { save(); } catch (e) {} }
 function render() {
  if (!ctx || W0) return;
+ dropBarista();
  const dp = deptNow();
+ window.__qlBar = /bar/i.test(dp || '');
  const sk = S[cur] && S[cur].hub ? hubTab(S[cur]) : cur, whole = ['pnl', 'labour', 'users', 'billing', 'rota', 'maint', 'safety', 'howto', 'lists', 'changes', 'rb'].includes(sk);
  if (dp && !whole && W.settings.locations.includes(dp)) { W0 = W; W = QL.deptView(W0, dp); }
  try { renderView(); } finally { if (W0) { W = W0; W0 = null; } }
@@ -1373,7 +1384,7 @@ function renderView() {
  $('qsNav').innerHTML = gated ? `<p class="qs-navh">${T('Account')}</p><a href="#app-billing" data-k="billing" class="on">${T('Plan & billing')}</a>` : navHtml();
  document.querySelectorAll('#qsNav a[data-k]').forEach(a => a.classList.toggle('on', a.dataset.k === cur));
  $('qsMonth').value = W.settings.month; $('qsCur').value = C();
- { const dsel = $('qsDept'), dl = $('qsDeptL'), ud = userDept(); if (dsel) { dsel.innerHTML = ud ? `<option>${esc(T(ud))}</option>` : `<option value="">${T('All departments')}</option>` + W.settings.locations.map(l => `<option value="${esc(l)}"${l === ui.dept ? ' selected' : ''}>${esc(T(l))}</option>`).join(''); dsel.disabled = !!ud; dl.hidden = !ud && !can('alldept'); } }
+ { const dsel = $('qsDept'), dl = $('qsDeptL'), ud = userDept(); if (dsel) { dsel.innerHTML = ud ? `<option>${esc(T(ud))}</option>` : W.settings.locations.map(l => `<option value="${esc(l)}"${l === deptNow() ? ' selected' : ''}>${esc(T(l))}</option>`).join(''); dsel.disabled = !!ud; dl.hidden = !ud && !can('alldept'); } }
  fillShell();
  let html, hubHtml = '';
  let s = S[cur];
@@ -1499,7 +1510,7 @@ function bind() {
   if (el.dataset.sop) { W.sops = W.sops || {}; W.sops[el.dataset.sop] = el.value; save(); toast(T('Saved.')); return; }
   if (el.dataset.fslim) { W.settings.fsLimits = W.settings.fsLimits || {}; const v = el.value.trim(), m = v.match(/(-?\d+(?:\.\d+)?)\s*°?C?\s*(or less|or below|or colder|max|or more|or above|min|or hotter)?/i); if (!v) delete W.settings.fsLimits[el.dataset.fslim]; else { const o = {txt: v}; if (m) { const n = +m[1], up = /more|above|min|hotter/i.test(m[2] || '') || (!m[2] && /cook|reheat|hot|recvHot/.test(el.dataset.fslim)); if (up) o.min = n; else o.max = n; } W.settings.fsLimits[el.dataset.fslim] = o; } save(); render(); return; }
   if (el.dataset.rota) { const [day, sid] = el.dataset.rota.split('|'); const v = el.value.trim(); W.rota[day] = W.rota[day] || {}; if (v) W.rota[day][sid] = v; else delete W.rota[day][sid]; save(); focusSig = nextSig(el); render(); return; }
-  if (el.dataset.cuisine) { if (!can('settings') || !QL.CUISINES[el.value]) return; W.settings.cuisine = el.value; save(); if (!ctx.demo) { QL.updateRestaurant(ctx.r.id, r => { r.cuisine = el.value; }); refreshCtx(); } ui.rb = {}; render(); return; }
+  if (el.dataset.cuisine) { if (!can('settings') || !QL.CUISINES[el.value]) return; W.settings.cuisine = el.value; save(); if (cloud()) QL.cloud.updateRestaurant({cuisine: el.value}).then(refreshCtx, () => toast(T('Could not save. Check the internet and try again.'))); else if (!ctx.demo) { QL.updateRestaurant(ctx.r.id, r => { r.cuisine = el.value; }); refreshCtx(); } ui.rb = {}; render(); return; }
   if (el.dataset.ui) { setUi(el.dataset.ui, el.type === 'checkbox' ? el.checked : el.value); if (el.dataset.ui === 'po.deliver') ui.po.deliverSet = !!el.value; render(); return; }
   if (el.dataset.list) { W.settings[el.dataset.list] = el.value.split('\n').map(s => s.trim()).filter(Boolean); save(); render(); toast(T('List saved.')); return; }
   if (el.dataset.photo) { const f = el.files[0]; if (!f) return; try { const d = await resizeImage(f); const {o} = walk(el.dataset.photo + '|photo', false); if (o) { o.photo = d; save(); render(); toast(T('Photo saved.')); } } catch (err) { toast(T('Could not read this picture.')); } return; }
@@ -1511,6 +1522,9 @@ function bind() {
   if (el.dataset.posmap) { ui.posImp.map[el.dataset.posmap] = +el.value; render(); return; }
   if (el.dataset.posalias != null) { if (el.value) { W.settings.posAliases[el.dataset.posalias] = el.value; save(); } render(); return; }
   if (el.dataset.posfile) { const f = el.files[0]; if (f) await posLoad(f); el.value = ''; return; }
+  if (el.dataset.udept != null && cloud()) { QL.cloud.setDept(el.dataset.udept, el.value).then(() => { refreshCtx(); render(); toast(T('Department saved.')); }, () => toast(T('Could not save. Check the internet and try again.'))); return; }
+  if (el.dataset.urole && cloud()) { refreshCtx(); render(); return; }
+  if (el.dataset.acct && cloud()) { const k = el.dataset.acct, v = el.value.trim(); if (!v) return; QL.cloud.updateRestaurant(k === 'owner.name' ? {owner: v} : {name: v}).then(() => { refreshCtx(); render(); }, () => toast(T('Could not save. Check the internet and try again.'))); return; }
   if (el.dataset.udept != null) { QL.updateRestaurant(ctx.r.id, r => { const u = r.users.find(x => x.id === el.dataset.udept); if (u) u.dept = el.value; }); refreshCtx(); render(); toast(T('Department saved.')); return; }
   if (el.dataset.urole) { QL.updateRestaurant(ctx.r.id, r => { const u = r.users.find(x => x.id === el.dataset.urole); if (u) u.role = el.value; }); refreshCtx(); render(); toast(T('Role saved.')); return; }
   if (el.dataset.acct) { const k = el.dataset.acct, v = el.value.trim(); if (!v) return; QL.updateRestaurant(ctx.r.id, r => { if (k === 'owner.name') r.owner.name = v; else r[k] = v; }); refreshCtx(); render(); return; }
@@ -1537,7 +1551,7 @@ function bind() {
   if (act === 'certAdd' || act === 'sickAdd') { let file = null; const fl = f.querySelector('input[type=file]').files[0]; if (fl) { if (fl.size > 4e6) { toast(T('The file is too big (4 MB at most).')); return; } file = {name: fl.name, data: fl.type.startsWith('image/') ? await resizeImage(fl, 1600, 0.75) : await fileToData(fl)}; }
    if (act === 'certAdd') W.certs.push({id: uid(), type: data.type, name: data.name, no: data.no || '', issue: data.issue || '', expiry: data.expiry || '', file});
    else { if (data.to && data.to < data.from) { toast(T('The last day is before the first day.')); return; } W.sickCerts.push({id: uid(), staff: data.staff, from: data.from, to: data.to || data.from, note: data.note || '', clinic: data.clinic || '', cleared: data.cleared || '', file}); W.leave.push({id: uid(), staff: data.staff, type: 'Sick', from: data.from, to: data.to || data.from, note: data.note || T('Sick leave')}); }
-   if (!QL.LS.set(wsKey(), W)) { toast(T('This browser is out of storage. Remove large photos or files.')); return; } render(); toast(T('Saved.')); return; }
+   if (cloud()) save(); else if (!QL.LS.set(wsKey(), W)) { toast(T('This browser is out of storage. Remove large photos or files.')); return; } render(); toast(T('Saved.')); return; }
   if (act === 'seaAdd') { const s = (W.seasons || []).find(x => x.id === ui.curSea); if (!s || !data.dish) return; s.lines.push({id: uid(), dish: data.dish, course: data.course || '', price: ''}); save(); render(); toast(T('Saved.')); return; }
   if (act === 'eventAdd') { const ev = W.events.find(x => x.id === ui.curEv); if (!ev || !data.dish) return; ev.lines.push({id: uid(), dish: data.dish, course: data.course || '', per: num(data.per) ?? '', portions: ''}); save(); render(); toast(T('Saved.')); return; }
  });
@@ -1562,6 +1576,8 @@ function bind() {
   if (t.dataset.cn) { ui.cn = {grn: t.dataset.cn, item: t.dataset.cnitem || ''}; render(); scrollTo(0, 0); return; }
   if (t.dataset.cnfile) { const c = W.credits.find(x => x.id === t.dataset.cnfile); if (c && c.file) { const w = window.open(); if (w) { w.document.title = c.file.name; w.document.body.style.margin = '0'; w.document.body.innerHTML = c.file.data.startsWith('data:image') ? `<img src="${c.file.data}" style="max-width:100%">` : `<iframe src="${c.file.data}" style="border:0;width:100vw;height:100vh"></iframe>`; } } return; }
   if (t.dataset.posunalias) { delete W.settings.posAliases[t.dataset.posunalias]; save(); render(); return; }
+  if (t.dataset.udel && cloud()) { if (!confirm(T('Remove this user?'))) return; try { await QL.cloud.removeUser(t.dataset.udel); } catch (e) { toast(T('Could not save. Check the internet and try again.')); return; } refreshCtx(); render(); return; }
+  if (t.dataset.upass && cloud()) { const p = prompt(T('New password (at least 8 characters)')); if (!p) return; if (p.length < 8) { toast(T('The password needs at least 8 characters.')); return; } try { await QL.cloud.setPassword(t.dataset.upass, p); } catch (e) { toast(T('Could not save. Check the internet and try again.')); return; } toast(T('Password changed.')); return; }
   if (t.dataset.udel) { if (!confirm(T('Remove this user?'))) return; QL.updateRestaurant(ctx.r.id, r => { r.users = r.users.filter(u => u.id !== t.dataset.udel); }); refreshCtx(); render(); return; }
   if (t.dataset.upass) { const p = prompt(T('New password (at least 8 characters)')); if (!p) return; if (p.length < 8) { toast(T('The password needs at least 8 characters.')); return; } const h = await QL.hash(p); QL.updateRestaurant(ctx.r.id, r => { const u = r.users.find(x => x.id === t.dataset.upass); if (u) u.pass = h; }); toast(T('Password changed.')); return; }
   const a = t.dataset.act; if (!a) return;
@@ -1576,7 +1592,7 @@ const A = {
  menu: () => $('v-app').classList.toggle('open'),
  mdToggle: () => { ui.mdOpen = ui.mdOpen === false; QL.LS.set('qls-md', ui.mdOpen); render(); },
  lang: () => { if (window.QLI18N) QLI18N.set(QLI18N.lang() === 'ar' ? 'en' : 'ar'); },
- logout: () => { QL.setSession(null); ctx = null; location.href = './'; },
+ logout: async () => { if (cloud()) { try { await QL.cloud.logout(); } catch (e) {} cloudW = null; cloudRid = ''; } QL.setSession(null); ctx = null; location.href = './'; },
  print: t => printArea(t.dataset.target),
  itemsCsv: () => dl('ql-items.csv', [['Item Name', 'Supplier', 'Purchase Unit', 'Purchase Qty', 'Size of each', 'Purchase Price', 'Weight (g or ml)', 'Category', 'Current Price', 'AP cost/g', 'EP cost/g', ...QL.ALG], ...W.items.map(i => [i.name, i.sup, i.unit, i.pq, PU_W[i.unit] ? '' : (N(i.es) ? i.es + ' ' + (i.eu || 'g') : ''), i.price, i.qty, i.cat, E.ic[i.id].cur, E.ic[i.id].apG.toFixed(5), E.ic[i.id].epG.toFixed(5), ...QL.ALG.map((a, k) => i.alg && i.alg[k] ? 'x' : '')])]),
  purchCsv: () => dl('ql-purchases-' + E.mo + '.csv', [['Date', 'Invoice', 'Item', 'Supplier', 'Unit', 'Qty', 'Unit price used', 'Total'], ...inMonth(W.purchases).map(p => [p.date, p.inv, itemName(p.item), (E.itemBy[p.item] || {}).sup, (E.itemBy[p.item] || {}).unit, p.qty, E.unitPriceUsed(p).toFixed(2), E.purchTotal(p).toFixed(2)])]),
@@ -1691,6 +1707,12 @@ async function cnSave(f, data) {
 async function userAdd(data) {
  if (ctx.demo) return;
  if (data.pass.length < 8) { toast(T('The password needs at least 8 characters.')); return; }
+ if (cloud()) {
+  if ((ctx.r.users || []).length >= QL.MAX_USERS) { toast(T('All {n} user places are taken.', {n: QL.MAX_USERS})); return; }
+  try { await QL.cloud.addUser(data); }
+  catch (e) { toast(e.message === 'exists' ? T('This email already has an account.') : e.message === 'full' ? T('All {n} user places are taken.', {n: QL.MAX_USERS}) : T('Could not save. Check the internet and try again.')); return; }
+  refreshCtx(); render(); toast(T('User added. They can log in with this email and password.')); return;
+ }
  if (QL.findUser(data.email)) { toast(T('This email already has an account.')); return; }
  const h = await QL.hash(data.pass);
  let full = false;
@@ -1740,20 +1762,36 @@ function refreshCtx() { ctx = QL.current(); }
 /* asks the site's server once per visit whether QL has activated this subscription; without the server nothing changes */
 let actChecked = '';
 function checkActivation() {
- const rid = ctx && ctx.r && ctx.r.id; if (!rid || actChecked === rid || typeof fetch !== 'function') return; actChecked = rid;
+ const rid = ctx && ctx.r && ctx.r.id;
+ if (cloud()) { if (actChecked && Date.now() - actChecked < 30000) return; actChecked = Date.now(); QL.cloud.refresh().then(m => { if (m && m.r.status === 'active') { refreshCtx(); cloudRid = ''; if (cur === 'billing') cur = 'dashboard'; location.hash = 'app-dashboard'; route('app-dashboard'); } }); return; }
+ if (!rid || actChecked === rid || typeof fetch !== 'function') return; actChecked = rid;
  fetch('/.netlify/functions/ql-status?rid=' + encodeURIComponent(rid)).then(r => r.ok ? r.json() : null).then(j => {
   if (!j || j.status !== 'active') return;
   QL.updateRestaurant(rid, r => { r.status = 'active'; r.activatedAt = j.activatedAt || Date.now(); r.activatedBy = 'ql'; });
   refreshCtx(); if (cur === 'billing') { cur = 'dashboard'; location.hash = 'app-dashboard'; } render();
  }).catch(() => {});
 }
+function cloudWait() { if (!$('qsView')) { if (!ctx) return; shell(); bind(); } $('v-app').classList.remove('open'); $('qsView').dataset.k = ''; $('qsView').innerHTML = `<p class="qs-mute" style="padding:40px 20px">${T('Loading…')}</p>`; }
+/* another user's save arrived: draw it, unless this person is typing */
+let cloudLater = false;
+document.addEventListener('ql-cloud', e => {
+ const d = e.detail || {};
+ if (d.type === 'error') { toast(T('Could not save. Check the internet and try again.')); return; }
+ if (d.type !== 'remote' || !ctx || !W || !$('qsView')) return;
+ const a = document.activeElement;
+ if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('qsView').contains(a)) { cloudLater = true; return; }
+ $('qsView').dataset.k = ''; render();
+});
+document.addEventListener('focusout', () => { if (!cloudLater) return; setTimeout(() => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; cloudLater = false; if (ctx && W && $('qsView')) { $('qsView').dataset.k = ''; render(); } }, 300); });
 function route(h) {
  if (h === 'app-demo') { A.openDemo(); return true; }
  if (/^app-demo-/.test(h)) { A.openDemo(h.slice(9)); return true; }
  if (!/^app(-|$)/.test(h)) return false;
+ if (QL.cloud && QL.cloud.on && !cloudBoot) { cloudWait(); QL.cloud.ready.then(() => { cloudBoot = true; route(h); }); return true; }
  const prev = ctx && ctx.r.id;
  refreshCtx();
  if (!ctx) { location.hash = 'login'; return true; }
+ if (cloud() && cloudRid !== ctx.r.id) { const rid = ctx.r.id; cloudWait(); QL.cloud.loadWS().then(w => { cloudW = w; cloudRid = rid; W = null; route(h); }, () => { const v = $('qsView'); if (v) v.innerHTML = `<p class="qs-mute" style="padding:40px 20px">${T('Could not reach the QL server. Check the internet and try again.')}</p>`; }); return true; }
  if (!W || prev !== ctx.r.id) { loadWS(); ui = {mdOpen: QL.LS.get('qls-md') !== false}; }
  let k = h.replace(/^app-?/, '') || 'dashboard';
  const OLD = {'pf-tasks': 'pf-operations', 'pf-analytics': 'dashboard', tasks: 'pf-operations', prep: 'pf-operations', charts: 'dashboard'};
@@ -1768,8 +1806,8 @@ function route(h) {
 }
 window.QLS = {
  route,
- async signup(v) { await QL.signup(v); ctx = null; W = null; location.hash = 'app-billing'; },
- async login(email, pass) { await QL.login(email, pass); ctx = null; W = null; location.hash = 'app-dashboard'; },
+ async signup(v) { if (QL.cloud && QL.cloud.on) await QL.cloud.signup(v); else await QL.signup(v); ctx = null; W = null; cloudW = null; cloudRid = ''; location.hash = 'app-billing'; },
+ async login(email, pass) { if (QL.cloud && QL.cloud.on) await QL.cloud.login(email, pass); else await QL.login(email, pass); ctx = null; W = null; cloudW = null; cloudRid = ''; location.hash = 'app-dashboard'; },
  rerender() { if (ctx && $('qsView') && !$('v-app').hidden) { $('qsView').dataset.k = ''; render(); } }
 };
 document.addEventListener('ql-lang', () => window.QLS.rerender());

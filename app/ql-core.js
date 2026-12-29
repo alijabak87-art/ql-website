@@ -44,10 +44,10 @@ QL.CHECKS = {
 };
 
 /* ---------- roles ---------- */
-QL.ROLES = {owner:'Owner',gm:'General Manager',exec:'Executive Chef',head:'Head Chef',sous:'Sous Chef',pm:'Purchasing Manager'};
-QL.USER_ROLES = ['gm','exec','head','sous','pm'];
-QL.MAX_USERS = 5;
-const PERM = {alldept:['owner','gm','exec'],pl:['owner','gm','exec'],labour:['owner','gm','exec'],del:['owner','exec','head'],users:['owner'],billing:['owner'],settings:['owner','gm','exec']};
+QL.ROLES = {owner:'Owner',gm:'General Manager',exec:'Executive Chef',head:'Head Chef',sous:'Sous Chef',pm:'Purchasing Manager',bar:'Bar Manager'};
+QL.USER_ROLES = ['gm','exec','head','sous','pm','bar'];
+QL.MAX_USERS = 7;
+const PERM = {alldept:['owner','gm','exec'],pl:['owner','gm','exec'],labour:['owner','gm','exec'],del:['owner','exec','head','bar'],users:['owner'],billing:['owner'],settings:['owner','gm','exec']};
 QL.can = (role, what) => (PERM[what] || []).includes(role);
 
 /* ---------- helpers ---------- */
@@ -144,7 +144,7 @@ QL.updateRestaurant = (rid, fn) => { const a = QL.accounts(), r = a.restaurants[
 QL.blankWS = () => ({
  v: 1,
  settings: {currency: 'USD', month: QL.thisMonth(), alert: 0.05, varLimit: 0.02, pop: 0.7,
-  itemCats: [...QL.ITEM_CATS], locations: ['Main Kitchen', 'Bar', 'Barista'], monthlyHours: 208, breakMin: 30, labourTarget: 0.3, leaveDays: 21, country: 'QA', fsLimits: {}, menuCats: [...QL.MENU_CATS], wasteReasons: [...QL.WASTE_REASONS], compReasons: [...QL.COMP_REASONS],
+  itemCats: [...QL.ITEM_CATS], locations: ['Main Kitchen', 'Bar'], monthlyHours: 208, breakMin: 30, labourTarget: 0.3, leaveDays: 21, country: 'QA', fsLimits: {}, menuCats: [...QL.MENU_CATS], wasteReasons: [...QL.WASTE_REASONS], compReasons: [...QL.COMP_REASONS],
   pmName: '', pmEmail: '', pmPhone: '', posSystem: '', posAliases: {}, posMap: {}},
  items: [], suppliers: [], subs: [], mains: [],
  purchases: [], sales: [], waste: [], comps: [], staff: [], extras: [],
@@ -190,8 +190,9 @@ QL.demoWS = () => {
  I('but', 'Butter', 'Sample Dairy', 'Dairy & Cheese', 'kg', 8, '', '', 'Main Kitchen', ['Dairy']);
  I('cre', 'Cream 35%', 'Sample Dairy', 'Dairy & Cheese', 'l', 4.5, '', '', 'Main Kitchen', ['Dairy']);
  I('lab', 'Labneh', 'Sample Dairy', 'Dairy & Cheese', 'kg', 6, '', '', 'Main Kitchen', ['Dairy']);
- I('mil', 'Milk, full fat', 'Sample Dairy', 'Dairy & Cheese', 'l', 1.4, '', '', 'Barista', ['Dairy']);
- I('cof', 'Coffee beans', 'Sample Coffee Roasters', 'Frozen & Others', 'kg', 22, '', '', 'Barista');
+ I('mil', 'Milk, full fat', 'Sample Dairy', 'Dairy & Cheese', 'l', 1.4, '', '', 'Bar', ['Dairy']);
+ I('cof', 'Coffee beans', 'Sample Coffee Roasters', 'Frozen & Others', 'kg', 22, '', '', 'Bar');
+ 
  const SB = {};
  const sub = (key, name, cooked, lines, steps, loc = 'Main Kitchen') => { const s = {id: QL.uid(), name, loc, serv: 1, price: '', cooked, lines: lines.map(([k, q]) => ({r: (IT[k] ? 'I:' + IT[k].id : 'S:' + SB[k].id), q})), photo: '', steps}; W.subs.push(s); SB[key] = s; return s; };
  sub('hum', 'Hummus base', 1200, [['chk', 400], ['tah', 150], ['lem', 80], ['gar', 15], ['oli', 40], ['sal', 8]], 'Soak the chickpeas overnight and cook until very soft.\nBlend with tahini, lemon juice, garlic and salt until smooth.\nCool fast and keep at 5°C or below.');
@@ -207,7 +208,7 @@ QL.demoWS = () => {
  main('sha', 'Chicken shawarma plate', 'Mains', 14, [['sha', 200], ['tou', 40], ['pot', 150], ['veg', 20], ['brd', 60], ['tom', 30]], 'Plate the shawarma with fries, toum, pickles and bread.');
  main('grl', 'Mixed grill', 'Mains', 22, [['lam', 180], ['chb', 120], ['bee', 100], ['tou', 30], ['brd', 60], ['tom', 40], ['sal', 3]], 'Grill the lamb, chicken and kafta to order. Serve with toum, grilled tomato and bread.');
  main('rch', 'Roast chicken with mash', 'Mains', 18, [['chb', 220], ['mas', 180], ['but', 10], ['sal', 2]], 'Season the chicken and roast at 200°C to 75°C core.\nRest 5 minutes.\nPlate with warm mash.');
- main('flw', 'Flat white', 'Beverages', 4.5, [['cof', 18], ['mil', 180]], 'Double espresso with steamed milk.', 'Barista');
+ main('flw', 'Flat white', 'Beverages', 4.5, [['cof', 18], ['mil', 180]], 'Double espresso with steamed milk.', 'Bar');
  main('lmn', 'Lemon and mint', 'Beverages', 4, [['lemb', 120], ['minb', 6]], 'Blend lemon juice, mint and ice.', 'Bar');
  /* sales: last month to today, by hour */
  const BASE = {hum: 28, lab: 11, fat: 22, sha: 38, grl: 15, rch: 13, flw: 30, lmn: 24};
@@ -256,7 +257,7 @@ QL.demoWS = () => {
  W.waste.push({id: QL.uid(), date: addD(today, -6), item: IT.let.id, g: 1200, type: 'RAW', reason: 'Spoilage / Expired', notes: ''}, {id: QL.uid(), date: addD(today, -2), item: 'S:' + SB.hum.id, g: 900, type: 'PREPARED', reason: 'Over-production', notes: ''}, {id: QL.uid(), date: addD(today, -1), item: IT.chb.id, g: 400, type: 'RAW', reason: 'Prep / Trim loss', notes: ''});
  W.comps.push({id: QL.uid(), date: addD(today, -3), dish: MN.fat.id, qty: 1, reason: 'Guest recovery / complaint', by: 'Floor manager'}, {id: QL.uid(), date: addD(today, -1), dish: MN.grl.id, qty: 2, reason: 'Tasting / Menu trial', by: 'Head Chef'});
  /* staff, rota, leave */
- const ST = [['Head Chef (sample)', 'Head Chef', 'Kitchen', 2400, 150, 300], ['Sous Chef (sample)', 'Sous Chef', 'Kitchen', 1700, 120, 200], ['Chef de Partie (sample)', 'Chef de Partie', 'Kitchen', 1150, 90, 150], ['Commis 1 (sample)', 'Commis', 'Kitchen', 750, 60, 100], ['Commis 2 (sample)', 'Commis', 'Kitchen', 750, 60, 100], ['Steward (sample)', 'Steward', 'Kitchen', 500, 40, 80], ['Waiter 1 (sample)', 'Waiter', 'Service', 800, 60, 100], ['Waiter 2 (sample)', 'Waiter', 'Service', 800, 60, 100], ['Barista (sample)', 'Barista', 'Service', 750, 60, 100]];
+ const ST = [['Head Chef (sample)', 'Head Chef', 'Kitchen', 2400, 150, 300], ['Sous Chef (sample)', 'Sous Chef', 'Kitchen', 1700, 120, 200], ['Chef de Partie (sample)', 'Chef de Partie', 'Kitchen', 1150, 90, 150], ['Commis 1 (sample)', 'Commis', 'Kitchen', 750, 60, 100], ['Commis 2 (sample)', 'Commis', 'Kitchen', 750, 60, 100], ['Steward (sample)', 'Steward', 'Kitchen', 500, 40, 80], ['Waiter 1 (sample)', 'Waiter', 'Service', 800, 60, 100], ['Waiter 2 (sample)', 'Waiter', 'Service', 800, 60, 100], ['Bartender (sample)', 'Bartender', 'Service', 750, 60, 100]];
  ST.forEach(([name, pos, dept, salary, ss, allow]) => W.staff.push({id: QL.uid(), name, pos, dept, salary, ss, allow, start: '2025-01-01', end: ''}));
  const mon = (() => { const x = new Date(today + 'T00:00:00Z'), w = (x.getUTCDay() + 6) % 7; return addD(today, -w); })();
  for (let wk = -1; wk <= 0; wk++) for (let i = 0; i < 7; i++) { const day = addD(mon, wk * 7 + i); W.rota[day] = {}; W.staff.forEach((s, k) => { if ((i + k) % 7 === 6) return; W.rota[day][s.id] = k % 2 ? '14:00-23:00' : '08:00-17:00'; }); }
@@ -272,7 +273,7 @@ QL.demoWS = () => {
  /* event */
  W.events.push({id: QL.uid(), style: 'buffet', venue: 'Private villa (sample)', name: 'Family lunch for 60 (sample)', date: addD(today, 9), guests: 60, target: 0.3, price: '', lines: [MN.hum, MN.fat, MN.sha, MN.grl].map(m => ({id: QL.uid(), dish: m.id, course: '', per: '', portions: ''}))});
  /* tasks and production batches */
- W.tasks = [['Check the dairy delivery and its temperature', 'Receiving', 'Sous Chef (sample)', '09:30', 'once', false], ['Label and date all prep from yesterday', 'Cold line', 'Commis 1 (sample)', '10:00', 'daily', true], ['Deep clean the grill', 'Hot line', 'Steward (sample)', '16:00', 'daily', false], ['Count the bar stock', 'Bar', 'Barista (sample)', '22:30', 'once', false], ['Update the specials board', 'Pass', 'Head Chef (sample)', '11:30', 'once', false]].map(([title, station, who, due, rep, done]) => ({id: QL.uid(), title, station, who, due, rep, date: today, doneOn: done ? {[today]: true} : {}}));
+ W.tasks = [['Check the dairy delivery and its temperature', 'Receiving', 'Sous Chef (sample)', '09:30', 'once', false], ['Label and date all prep from yesterday', 'Cold line', 'Commis 1 (sample)', '10:00', 'daily', true], ['Deep clean the grill', 'Hot line', 'Steward (sample)', '16:00', 'daily', false], ['Count the bar stock', 'Bar', 'Bartender (sample)', '22:30', 'once', false], ['Update the specials board', 'Pass', 'Head Chef (sample)', '11:30', 'once', false]].map(([title, station, who, due, rep, done]) => ({id: QL.uid(), title, station, who, due, rep, date: today, doneOn: done ? {[today]: true} : {}}));
  W.batches = [[addD(today, -1), 'hum', 2, 'Commis 1 (sample)'], [addD(today, -1), 'tou', 1, 'Commis 1 (sample)'], [today, 'sha', 3, 'Chef de Partie (sample)']].map(([date, k, n, by], i) => ({id: QL.uid(), no: 'LOT-' + String(i + 1).padStart(4, '0'), date, sub: SB[k].id, n, by, useBy: addD(date, 3), note: ''}));
  W.log = [{t: addD(today, -11) + 'T10:12:00Z', user: 'Head Chef (sample) (Head Chef)', screen: 'Items', item: 'Lemon', field: 'price', before: 2.2, after: 2.5}, {t: addD(today, -7) + 'T15:40:00Z', user: 'Demo user (Owner)', screen: 'Main recipes', item: 'Mixed grill', field: 'price', before: 20, after: 22}];
  W.seq = {po: 2, grn: 1, cn: 1, lot: W.batches.length};
@@ -281,7 +282,7 @@ QL.demoWS = () => {
  return W;
 };
 
-/* ---------- departments: a workspace narrowed to some locations (Kitchen, Bar, Barista) ---------- */
+/* ---------- departments: a workspace narrowed to some locations (Main Kitchen, Bar) ---------- */
 QL.locOf = (W, x) => (x && x.loc) || ((W.settings && W.settings.locations) || ['Main Kitchen'])[0];
 QL.deptView = (W, pred) => {
  if (typeof pred === 'string') { const d = pred; pred = l => l === d; }

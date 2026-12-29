@@ -1,0 +1,24 @@
+-- Applied 29 Dec 2026 on project QL-system as migration ql_hide_helpers, after ql-database.sql.
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+alter function public.my_rid() set schema private;
+alter function public.my_role() set schema private;
+alter function public.my_dept() set schema private;
+alter function public.can_part(text) set schema private;
+alter function private.my_rid() set search_path = public, private;
+alter function private.my_role() set search_path = public, private;
+alter function private.my_dept() set search_path = public, private;
+alter function private.can_part(text) set search_path = public, private;
+revoke execute on all functions in schema private from public, anon;
+grant execute on all functions in schema private to authenticated;
+alter function public.add_invite(text, text, text, text) set search_path = public, private;
+alter function public.drop_invite(text) set search_path = public, private;
+alter function public.set_member_dept(uuid, text) set search_path = public, private;
+alter function public.set_member_password(uuid, text) set search_path = public, private, extensions;
+alter function public.remove_member(uuid) set search_path = public, private;
+alter function public.update_restaurant(text, text, text) set search_path = public, private;
+alter function public.save_part(text, jsonb, bigint) set search_path = public, private;
+drop policy if exists i_none on public.invites;
+create policy i_none on public.invites for select to authenticated using (false);
+revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
