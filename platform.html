@@ -700,6 +700,17 @@ function sendSubMails(d,ownerDone){
  const go=t=>{if(!t)return;fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:MAILCFG.serviceId,template_id:t,user_id:MAILCFG.publicKey,template_params:p})}).catch(()=>{})};
  go(MAILCFG.customerTemplate);if(!ownerDone)go(MAILCFG.ownerTemplate);
 }
+/* Card payment through Paddle (paddle.com), which sells the subscription for QL and pays out to the owner's bank.
+   Fill these once the Paddle account is approved: the client-side token and the two price IDs come from the Paddle dashboard.
+   The client-side token is made to be public, so nothing secret sits here. While any of them is empty, no checkout opens and sign-up works as before. */
+const PAYCFG={env:'sandbox',clientToken:'',monthlyPriceId:'',yearlyPriceId:''};
+let payReady=null;
+function payLoad(){if(payReady)return payReady;payReady=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.paddle.com/paddle/v2/paddle.js';s.onload=()=>{try{if(PAYCFG.env==='sandbox')Paddle.Environment.set('sandbox');Paddle.Initialize({token:PAYCFG.clientToken,eventCallback:ev=>{if(ev&&ev.name==='checkout.completed')toast(document.documentElement.lang==='ar'?'تم الدفع. يُفعَّل اشتراكك خلال 24 ساعة.':'Payment received. Your subscription is activated within 24 hours.')}});ok()}catch(x){no(x)}};s.onerror=no;document.head.appendChild(s)});return payReady}
+function openPay(d,rid){
+ const price=d.plan==='yearly'?PAYCFG.yearlyPriceId:PAYCFG.monthlyPriceId;
+ if(!PAYCFG.clientToken||!price)return;
+ payLoad().then(()=>Paddle.Checkout.open({items:[{priceId:price,quantity:1}],customer:{email:d.email},customData:{rid:rid||'',restaurant:d.restaurant,plan:d.plan,country:d.country},settings:{displayMode:'overlay',locale:document.documentElement.lang==='ar'?'ar':'en'}})).catch(()=>toast('The payment page could not open. Please try again in a minute.'));
+}
 $('fUp').addEventListener('submit',async e=>{
  e.preventDefault();
  const n=$('uName').value.trim(),c=$('uCo').value.trim(),m=$('uEmail').value.trim(),p=$('uPass').value;
@@ -709,7 +720,7 @@ $('fUp').addEventListener('submit',async e=>{
  if(p.length<8){uErr('The password needs at least 8 characters.');return}
  $('uErr').textContent='';
  const sd={name:n,restaurant:c||'My kitchen',phone:(v=>/^\+\d{3}$/.test(v)?'':v)($('uPhone').value.trim()),email:m,pass:p,plan:$('uPlan').value,cuisine:$('uCuisine').value,country:$('uCountry').value};
- try{await QLS.signup(sd);{const s=window.QL&&QL.session();registerSub(sd,s&&s.rid).then(done=>sendSubMails(sd,done))}e.target.reset();toast('Account created. Welcome to QL Hospitality Group.')}
+ try{await QLS.signup(sd);{const s=window.QL&&QL.session();registerSub(sd,s&&s.rid).then(done=>sendSubMails(sd,done));openPay(sd,s&&s.rid)}e.target.reset();toast('Account created. Welcome to QL Hospitality Group.')}
  catch(err){uErr(err.message==='exists'?'This email already has an account. Log in instead.':err.message==='confirm'?'Check your email to confirm the account, then log in.':err.message==='offline'?'Could not reach the QL server. Check the internet and try again.':'Sorry, the account could not be created.')}
 });
 $('fIn').addEventListener('submit',async e=>{
