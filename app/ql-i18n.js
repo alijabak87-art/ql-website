@@ -116,6 +116,8 @@ const AR = {
 "Business / restaurant name": "اسم الشركة / المطعم",
 "Phone": "الهاتف",
 "Email": "البريد الإلكتروني",
+"Pay for your yearly plan: $490": "ادفع خطتك السنوية: 490$",
+"Your year starts when your current month ends{d}. You save $98.": "تبدأ سنتك عند انتهاء شهرك الحالي{d}. توفّر 98$.",
 "Yearly plan requested": "طلبت الخطة السنوية",
 "Pay $490 via Whish and send us the screenshot. Your year starts when your current month ends{d}.": "ادفع 490$ عبر Whish وأرسل لنا صورة التحويل. تبدأ سنتك عند انتهاء شهرك الحالي{d}.",
 "Stay on monthly": "ابقَ على الشهري",
