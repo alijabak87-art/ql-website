@@ -1106,7 +1106,7 @@ const AR = {
 "Waiting for payment": "بانتظار الدفع",
 "Under review": "قيد المراجعة",
 "Already paid?": "دفعت بالفعل؟",
-"We are checking your payment. You get the confirmation within 24 hours by email at {e}.": "نتحقق من دفعتك. يصلك التأكيد خلال 24 ساعة على بريدك {e}.",
+"Thank you! We've received your payment notice and we're checking that the transfer has arrived. Once it's confirmed, we'll activate your account and email you at {e}. Activation can take up to 24 hours.": "شكراً لك! وصلنا إشعار الدفع ونتحقق الآن من وصول التحويل. بعد التأكيد نفعّل حسابك ونرسل لك بريداً على {e}. قد يستغرق التفعيل حتى 24 ساعة.",
 "Includes the owner and 7 users.": "يشمل المالك و7 مستخدمين.",
 "How to pay": "طريقة الدفع",
 "Pay by bank transfer or Wish Money.": "ادفع بتحويل مصرفي أو Wish Money.",

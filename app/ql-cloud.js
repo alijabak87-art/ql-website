@@ -51,7 +51,7 @@ async function loadMe0() {
   users = (mm || []).filter(x => x.role !== 'owner').map(x => ({id: x.user_id, name: x.name, email: x.email, login: x.login || '', role: x.role, dept: x.dept}));
   logins = (ll || []).map(l => ({uid: l.user_id, name: l.name, role: l.role, at: l.at}));
  } else owner = {id: 'owner', name: '', email: '', role: 'owner'};
- const r = {id: rr.id, handle: rr.handle || '', name: rr.name, plan: rr.plan, cuisine: rr.cuisine, country: rr.country, status: rr.status, activatedAt: rr.activated_at, paidUntil: rr.paid_until || null, planNext: rr.plan_next || '', payMethod: rr.pay_method || 'whish', created: Date.parse(rr.created_at), cloud: true, owner, users, logins, outbox: []};
+ const r = {id: rr.id, handle: rr.handle || '', name: rr.name, plan: rr.plan, cuisine: rr.cuisine, country: rr.country, status: rr.status, activatedAt: rr.activated_at, paidUntil: rr.paid_until || null, planNext: rr.plan_next || '', paidClaimAt: rr.paid_claim_at || null, payMethod: rr.pay_method || 'whish', created: Date.parse(rr.created_at), cloud: true, owner, users, logins, outbox: []};
  const u = m.role === 'owner' ? owner : {id: m.user_id, name: m.name, email: m.email, login: m.login || '', role: m.role, dept: m.role === 'bar' ? 'Bar' : m.dept};
  C.me = {r, u};
  return C.me;
@@ -125,6 +125,8 @@ C.requestPlan = async (plan, pay) => {
  if (r && pay && plan !== r.plan && window.QL_MAIL) window.QL_MAIL({subject: `Plan change: ${r.name} wants ${y ? 'yearly ($490)' : 'monthly ($49)'}, paid via Whish from ${pay.phone}`, message: `${r.name} asked to move to the ${y ? 'yearly' : 'monthly'} plan and says they paid ${y ? '$490' : '$49'} via Whish from ${pay.phone}${pay.ref ? ' (reference: ' + pay.ref + ')' : ''}. Owner: ${r.owner.name} (${r.owner.email}). Paid until: ${r.paidUntil || 'not set'}. Check Whish, then press Renew in the next renewal email and pick ${y ? '1 year' : '1 month'}.`, restaurant_name: r.name, customer_name: r.owner.name, customer_email: r.owner.email, phone: pay.phone, plan: y ? 'Yearly subscription: $490/year' : 'Monthly subscription: $49/month', payment_method: 'Whish'});
  await loadMe();
 };
+/* "Already paid?": the owner says the transfer is done; the page shows Under review until QL activates */
+C.claimPaid = async () => { const {error} = await sb.rpc('claim_paid'); if (error) throw fail(error); await loadMe(); };
 C.removeUser = async id => { const {error} = await sb.rpc('remove_member', {p_user: id}); if (error) throw fail(error); await loadMe(); };
 C.setPassword = async (id, pass) => { const {error} = await sb.rpc('set_member_password', {p_user: id, p_pass: pass}); if (error) throw fail(error); };
 C.setDept = async (id, dept) => { const {error} = await sb.rpc('set_member_dept', {p_user: id, p_dept: dept}); if (error) throw fail(error); await loadMe(); };
