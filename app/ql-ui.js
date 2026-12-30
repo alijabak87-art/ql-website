@@ -1160,11 +1160,11 @@ scr('users', 'Users & roles', 'account', () => {
 
 /* BILLING */
 /* Payment details shown on the payment page. Whish is live; the bank block shows only once its details are filled in. */
-const PAYDETAILS = {accountName: '', bank: '', iban: '', swift: '', currency: '', wish: '+961 81 994 211'};
+const PAYDETAILS = {accountName: '', bank: '', iban: '', swift: '', currency: '', wish: '+961 81 994 211', whishQr: ''};
 const hasBank = () => !!(PAYDETAILS.bank || PAYDETAILS.iban || PAYDETAILS.accountName);
 function payDetailsHtml() {
  const wa = PAYDETAILS.wish.replace(/\D/g, '');
- const whish = PAYDETAILS.wish ? `<div class="qs-whish"><b>${T('Pay via Whish')}</b><dl><dt>${T('Whish number')}</dt><dd dir="ltr"><b>${esc(PAYDETAILS.wish)}</b></dd></dl><p class="qs-mute">${T('After you transfer, send the transfer screenshot on WhatsApp to the same number, and we activate your subscription.')} <a href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a></p></div>` : '';
+ const whish = PAYDETAILS.wish ? `<div class="qs-whish"><b>${T('Pay via Whish')}</b><dl><dt>${T('Whish number')}</dt><dd dir="ltr"><b>${esc(PAYDETAILS.wish)}</b></dd></dl>${PAYDETAILS.whishQr ? `<p class="qs-mute">${T('Or scan the Whish QR code')}</p><img class="qs-qr" src="${esc(PAYDETAILS.whishQr)}" alt="Whish QR" width="220" height="220" loading="lazy">` : ''}<p class="qs-mute">${T('After you transfer, send the transfer screenshot on WhatsApp to the same number, and we activate your subscription.')} <a href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a></p></div>` : '';
  if (!hasBank()) return `<div class="qs-paydet">${whish}</div>`;
  const v = x => x ? esc(x) : `<span class="qs-mute">${T('To be added')}</span>`;
  return `<div class="qs-paydet">${whish}<div class="qs-payb"><div><b>${T('Bank transfer')}</b><dl><dt>${T('Bank name')}</dt><dd>${v(PAYDETAILS.bank)}</dd><dt>${T('Account name')}</dt><dd>${v(PAYDETAILS.accountName)}</dd><dt>IBAN</dt><dd>${v(PAYDETAILS.iban)}</dd><dt>SWIFT</dt><dd>${v(PAYDETAILS.swift)}</dd><dt>${T('Currency')}</dt><dd>${v(PAYDETAILS.currency)}</dd></dl></div></div></div>`;
