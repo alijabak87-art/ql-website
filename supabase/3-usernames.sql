@@ -74,7 +74,7 @@ end
 $$;
 
 -- the owner changes their own username
-create or replace function public.set_my_login(p_login text) returns text language plpgsql security definer set search_path = public as
+create or replace function public.set_my_login(p_login text) returns text language plpgsql security definer set search_path = public, private as
 $$
 declare lg text := private.slug(p_login, 30);
 begin
