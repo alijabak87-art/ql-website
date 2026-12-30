@@ -1159,17 +1159,21 @@ scr('users', 'Users & roles', 'account', () => {
 }, 'users');
 
 /* BILLING */
-/* Payment details shown on the payment page. Fill these in when the bank and Wish Money accounts are ready; empty ones show "To be added". */
-const PAYDETAILS = {accountName: '', bank: '', iban: '', swift: '', currency: '', wishName: '', wish: ''};
+/* Payment details shown on the payment page. Whish is live; the bank block shows only once its details are filled in. */
+const PAYDETAILS = {accountName: '', bank: '', iban: '', swift: '', currency: '', wish: '+961 81 994 211'};
+const hasBank = () => !!(PAYDETAILS.bank || PAYDETAILS.iban || PAYDETAILS.accountName);
 function payDetailsHtml() {
+ const wa = PAYDETAILS.wish.replace(/\D/g, '');
+ const whish = PAYDETAILS.wish ? `<div class="qs-whish"><b>${T('Pay via Whish')}</b><dl><dt>${T('Whish number')}</dt><dd dir="ltr"><b>${esc(PAYDETAILS.wish)}</b></dd></dl><p class="qs-mute">${T('After you transfer, send the transfer screenshot on WhatsApp to the same number, and we activate your subscription.')} <a href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a></p></div>` : '';
+ if (!hasBank()) return `<div class="qs-paydet">${whish}</div>`;
  const v = x => x ? esc(x) : `<span class="qs-mute">${T('To be added')}</span>`;
- return `<div class="qs-paydet"><button type="button" class="btn line" data-act="paydet" aria-expanded="false" aria-controls="qsPayBody">${T('Payment details')}</button><div class="qs-payb" id="qsPayBody" hidden><div><b>Wish Money</b><dl><dt>${T('Phone number')}</dt><dd>${v(PAYDETAILS.wish)}</dd><dt>${T('Account name')}</dt><dd>${v(PAYDETAILS.wishName)}</dd></dl></div><div><b>${T('Bank transfer')}</b><dl><dt>${T('Bank name')}</dt><dd>${v(PAYDETAILS.bank)}</dd><dt>${T('Account name')}</dt><dd>${v(PAYDETAILS.accountName)}</dd><dt>IBAN</dt><dd>${v(PAYDETAILS.iban)}</dd><dt>SWIFT</dt><dd>${v(PAYDETAILS.swift)}</dd><dt>${T('Currency')}</dt><dd>${v(PAYDETAILS.currency)}</dd></dl></div></div></div>`;
+ return `<div class="qs-paydet">${whish}<div class="qs-payb"><div><b>${T('Bank transfer')}</b><dl><dt>${T('Bank name')}</dt><dd>${v(PAYDETAILS.bank)}</dd><dt>${T('Account name')}</dt><dd>${v(PAYDETAILS.accountName)}</dd><dt>IBAN</dt><dd>${v(PAYDETAILS.iban)}</dd><dt>SWIFT</dt><dd>${v(PAYDETAILS.swift)}</dd><dt>${T('Currency')}</dt><dd>${v(PAYDETAILS.currency)}</dd></dl></div></div></div>`;
 }
 function billingHtml(gate) {
  const r = ctx.r, active = r.status === 'active';
  return head(gate ? 'Your workspace is almost ready' : 'Plan & billing', gate ? 'The system opens for subscribers. Pay for your plan and QL activates your workspace.' : 'Your subscription and how to pay.') +
   `<div class="qs-g3">` + panel('Your plan', `<div class="qs-form2">` + field('Subscription', `<select class="qs-in" data-acct="plan"${ctx.demo ? ' disabled' : ''}><option value="monthly"${r.plan === 'monthly' ? ' selected' : ''}>${T('Monthly subscription: $49/month')}</option><option value="yearly"${r.plan === 'yearly' ? ' selected' : ''}>${T('Yearly subscription: $490/year')}</option></select>`) + `</div><p>${T('Status:')} ${badge(ctx.demo ? 'Demo' : active ? 'Active' : 'Waiting for payment', active ? 'good' : 'gold')}</p><p class="qs-mute">${T('Includes the owner and 7 users.')}</p>`) +
-  panel('How to pay', `<ol class="qs-ul"><li>${T('Pay by bank transfer or Wish Money.')}</li><li>${T('Next step: your subscription is activated within 24 hours of payment, and your workspace opens.')}</li></ol>${payDetailsHtml()}`) +
+  panel('How to pay', `<ol class="qs-ul"><li>${T(hasBank() ? 'Pay by bank transfer or Whish.' : 'Pay via Whish.')}</li><li>${T('Next step: your subscription is activated within 24 hours of payment, and your workspace opens.')}</li></ol>${payDetailsHtml()}`) +
   panel('Preview', `<p class="qs-mute">${T('This is a preview without the payment server. To see the full system now, open the free demo.')}</p><div class="qs-actions">${!ctx.demo ? `<button type="button" class="ghost" data-act="openDemo">${T('Open the free demo')}</button>` : ''}</div>`) + `</div>`;
 }
 scr('billing', 'Plan & billing', 'account', () => billingHtml(false), 'billing');
