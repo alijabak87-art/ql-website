@@ -31,7 +31,12 @@ const allDept = () => C.me && ALL.includes(C.me.u.role);
 const myDept = () => C.me ? (C.me.u.role === 'bar' ? 'Bar' : C.me.u.dept || 'Main Kitchen') : '';
 const canPart = p => p === 'core' || (allDept() ? true : p === 'dept:' + myDept());
 
-async function loadMe() {
+/* a small note in this browser so the public pages (homepage, Knowledge, articles) know a subscriber is signed in:
+   restaurant name, the name under it and the status. No secrets; cleared on log out. */
+const ME_KEY = 'qls-me-v1';
+const meNote = () => { try { if (C.me && C.me.r) localStorage.setItem(ME_KEY, JSON.stringify({rid: C.me.r.id, rn: C.me.r.name, on: (C.me.r.owner && C.me.r.owner.name) || C.me.u.name || '', st: C.me.r.status, at: Date.now()})); else localStorage.removeItem(ME_KEY); } catch (e) {} };
+async function loadMe() { const m = await loadMe0(); meNote(); return m; }
+async function loadMe0() {
  const {data: s} = await sb.auth.getSession();
  const user = s && s.session && s.session.user;
  if (!user) { C.me = null; return null; }
@@ -90,7 +95,7 @@ C.login = async (email, pass) => {
  W = null; rev = {}; base = {};
  return C.me;
 };
-C.logout = async () => { try { await C.flush(); } catch (e) {} stopPoll(); C.me = null; W = null; rev = {}; base = {}; if (sb) await sb.auth.signOut(); };
+C.logout = async () => { try { await C.flush(); } catch (e) {} stopPoll(); C.me = null; meNote(); W = null; rev = {}; base = {}; if (sb) await sb.auth.signOut(); };
 
 /* ---------- the owner's user list ---------- */
 C.addUser = async ({name, email, role, dept, pass}) => {

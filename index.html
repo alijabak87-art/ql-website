@@ -99,6 +99,7 @@ nav>a:hover,.dd>a:hover{opacity:1;color:var(--brass)}
 .dd .menu a{display:block;padding:8px 12px;border-radius:8px;text-decoration:none}
 .dd .menu a:hover{background:rgba(199,154,75,.14);color:var(--brass)}
 .bar .sm{text-decoration:none;font-size:15px;opacity:.82}
+.qlme{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;text-decoration:none;color:var(--cream);max-width:44vw;min-width:0}.qlme b{font-family:Fraunces,Georgia,serif;font-weight:400;font-size:18px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qlme small{font-size:12px;color:var(--brass);font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qlin .cta:not(:has(a:not([hidden]))){display:none}.qlin [hidden]{display:none!important}
 .lang{background:none;border:1px solid var(--line);color:var(--cream);border-radius:999px;min-height:40px;padding:0 16px;font:500 15px 'IBM Plex Sans Arabic',Manrope,sans-serif;cursor:pointer;transition:border-color .2s,color .2s}
 .lang:hover{border-color:var(--brass);color:var(--brass)}.lang:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 .bar .btn{min-height:42px;padding:0 20px;font-size:15px}
@@ -1360,7 +1361,15 @@ const kEsc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const kById=id=>document.getElementById(id);
 const RBT={"Lebanese": {"Soups": 20, "Salads": 25, "Starters": 25, "Main Courses": 30}, "French": {"Soups": 20, "Salads": 25, "Starters": 25, "Main Courses": 30}, "Greek": {"Soups": 20, "Salads": 25, "Starters": 25, "Main Courses": 30}, "Italian": {"Soups": 20, "Salads": 25, "Starters": 25, "Main Courses": 30}, "Turkish": {"Soups": 20, "Salads": 25, "Starters": 25, "Main Courses": 30}, "Coffee & Bistro": {"Bites": 30, "Small Plates": 25, "Salads & Bowls": 15, "Sandwiches & Toasts": 15, "Sweet Bites": 15}};
 /* subscriber check: an active account signed in on this site (the system keeps it in this browser). */
-const kSub=()=>{try{const se=JSON.parse(localStorage.getItem('qls-session-v1')),ac=JSON.parse(localStorage.getItem('qls-accounts-v1'));const r=se&&ac&&ac.restaurants&&ac.restaurants[se.rid];return !!(r&&r.status==='active')}catch(e){return false}};
+/* a subscriber signed in to the system (Supabase login): the system leaves a short note in this browser */
+const kMe=()=>{try{if(!localStorage.getItem('qls-cloud-auth'))return null;const m=JSON.parse(localStorage.getItem('qls-me-v1'));return m&&m.st==='active'&&m.rn?m:null}catch(e){return null}};
+const kSub=()=>{if(kMe())return true;try{const se=JSON.parse(localStorage.getItem('qls-session-v1')),ac=JSON.parse(localStorage.getItem('qls-accounts-v1'));const r=se&&ac&&ac.restaurants&&ac.restaurants[se.rid];return !!(r&&r.status==='active')}catch(e){return false}};
+/* signed in: the header shows the restaurant and the name under it (as inside the system), and the Subscribe / Explore buttons go */
+(()=>{const me=kMe();if(!me)return;document.documentElement.classList.add('qlin');
+ const li=document.querySelector('.bar a.sm[href="platform.html#login"]');
+ if(li){const a=document.createElement('a');a.className='qlme';a.href='platform.html#app-dashboard';a.innerHTML=`<b>${kEsc(me.rn)}</b>${me.on?`<small>${kEsc(me.on)}</small>`:''}`;li.replaceWith(a)}
+ document.querySelectorAll('a[href="#bundles"],a[href="platform.html#app-demo"],a[href="platform.html#signup"]').forEach(a=>a.hidden=true);
+ document.querySelectorAll('.close > .wrap').forEach(w=>w.hidden=true);})();
 let kBook=Object.keys(RBT)[0];
 const kRb=()=>{const b=RBT[kBook];kById('kRbTabs').innerHTML=Object.keys(RBT).map(k=>`<button type="button" role="tab" data-kbook="${kEsc(k)}" aria-selected="${k===kBook}">${kEsc(k)}</button>`).join('');
  kById('kRbList').innerHTML=`<div class="kq-secs">${Object.entries(b).map(([sec,n])=>`<div class="kq-sec"><h3>${kEsc(sec)}</h3><small>${n} recipes</small></div>`).join('')}</div>`;kPaintRb()};
