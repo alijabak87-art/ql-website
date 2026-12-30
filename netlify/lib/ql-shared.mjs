@@ -20,13 +20,13 @@ export async function db(path, init = {}) {
   if (!r.ok) throw new Error(`db ${r.status}`);
   return r.status === 204 ? null : r.json();
 }
-export const getRestaurant = async rid => (await db(`restaurants?id=eq.${rid}&select=id,name,plan,country,status,created_at,paid_until,pay_method,last_notice`))[0] || null;
+export const getRestaurant = async rid => (await db(`restaurants?id=eq.${rid}&select=id,name,plan,country,status,created_at,paid_until,pay_method,last_notice,plan_next`))[0] || null;
 
 // ---------- subscription dates ----------
 export const DAY = 864e5;
 export const baseOf = rec => rec && rec.paid_until ? String(Date.parse(rec.paid_until)) : '0';
 // one period from the later of today and the current paid-until date
-export const nextPaidUntil = rec => { const from = new Date(Math.max(Date.now(), rec && rec.paid_until ? Date.parse(rec.paid_until) : 0)); if (rec && rec.plan === 'yearly') from.setUTCFullYear(from.getUTCFullYear() + 1); else from.setUTCMonth(from.getUTCMonth() + 1); return from.toISOString(); };
+export const nextPaidUntil = rec => { const from = new Date(Math.max(Date.now(), rec && rec.paid_until ? Date.parse(rec.paid_until) : 0)); if (rec && (rec.plan_next || rec.plan) === 'yearly') from.setUTCFullYear(from.getUTCFullYear() + 1); else from.setUTCMonth(from.getUTCMonth() + 1); return from.toISOString(); };
 export const renewLink = (origin, rec, days = 30) => { const exp = Date.now() + days * DAY, b = baseOf(rec); return `${origin}/.netlify/functions/ql-activate?rid=${rec.id}&exp=${exp}&b=${b}&sig=${sign(env('QL_ACTIVATE_SECRET'), rec.id, exp, b)}`; };
 export const ownerOf = async rid => (await db(`members?restaurant_id=eq.${rid}&role=eq.owner&select=email,name,phone`))[0] || null;
 export const fmtDay = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Qatar' });

@@ -13,13 +13,13 @@ export default async req => {
   if (!okRid(rid) || !exp || !/^\d+$/.test(b) || !sameSig(sig, sign(env('QL_ACTIVATE_SECRET'), rid, exp, b))) return page('Link not valid', p('This activation link is not valid.'), 400);
   let rec; try { rec = await getRestaurant(rid); } catch (e) { return page('Try again', p('Could not reach the QL database. Try again in a minute.'), 502); }
   if (!rec) return page('Account not found', p('No subscription was found for this link.'), 404);
-  const plan = rec.plan === 'yearly' ? 'Yearly $490' : 'Monthly $49';
+  const nplan = rec.plan_next || rec.plan, plan = nplan === 'yearly' ? 'Yearly $490' : 'Monthly $49';
   if (baseOf(rec) !== b) return page('Already done', p(rec.status === 'active' && rec.paid_until ? `${rec.name} is active and paid until ${fmtDay(rec.paid_until)}.` : `This link was already used for ${rec.name}.`));
   if (Date.now() > exp) return page('Link expired', p('This link has expired. Renew this restaurant in Supabase: Table Editor > restaurants > status = active and a new paid_until date.'), 410);
   const until = nextPaidUntil(rec), first = rec.status === 'pending' && !rec.paid_until;
-  if (req.method !== 'POST') return page(first ? 'Activate subscription?' : 'Renew subscription?', p(`${rec.name} · ${plan}`) + p(`Paid until ${fmtDay(until)} after this.`) + p('Press once the Whish transfer has arrived.') + `<form method="post"><button type="submit">${first ? 'Activate' : 'Renew'}</button></form>`);
+  if (req.method !== 'POST') return page(first ? 'Activate subscription?' : 'Renew subscription?', p(`${rec.name} · ${plan}${rec.plan_next && rec.plan_next !== rec.plan ? ' (plan change requested)' : ''}`) + p(`Paid until ${fmtDay(until)} after this.`) + p('Press once the Whish transfer has arrived.') + `<form method="post"><button type="submit">${first ? 'Activate' : 'Renew'}</button></form>`);
   const match = rec.paid_until ? `paid_until=eq.${encodeURIComponent(rec.paid_until)}` : 'paid_until=is.null';
-  try { await db(`restaurants?id=eq.${rid}&${match}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ status: 'active', activated_at: new Date().toISOString(), paid_until: until, last_notice: null }) }); }
+  try { await db(`restaurants?id=eq.${rid}&${match}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ status: 'active', activated_at: new Date().toISOString(), paid_until: until, last_notice: null, plan: nplan, plan_next: null }) }); }
   catch (e) { return page('Try again', p('Could not save. Try again in a minute.'), 502); }
   return page(first ? 'Subscription activated' : 'Subscription renewed', p(`${rec.name} is open and paid until ${fmtDay(until)}. Their system opens the next time they open it.`));
 };

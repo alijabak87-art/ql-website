@@ -479,7 +479,7 @@ body.qs-printing #qsSheet.qs-print-now{display:block!important}
 .qs-sendq li,.qs-expect li{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.5rem .7rem;border:1px solid var(--line,#e3ded5);border-radius:8px}
 .qs-expect li.late{border-color:#c0392b;color:#c0392b;background:rgba(192,57,43,.06)}
 .qs-contacts li{font-size:.9rem}
-.qs-warn{color:#b9770e;font-weight:600}
+.qs-up{border:1.5px solid #c79a4b;background:rgba(199,154,75,.08);border-radius:10px;padding:12px 14px;margin:10px 0}.qs-up p{margin:0 0 10px}.qs-warn{color:#b9770e;font-weight:600}
 .qs-ro{background:transparent;border-style:dashed}
 .qs-sub{margin:1rem 0 .3rem}
 /* food safety */

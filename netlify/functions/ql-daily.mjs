@@ -12,12 +12,12 @@ const daysTo = iso => Math.ceil((Date.parse(iso) - Date.now()) / DAY);
 
 export async function run(now = Date.now()) {
   if (!ready()) return { ok: false, reason: 'not-set-up' };
-  const rows = await db('restaurants?status=eq.active&paid_until=not.is.null&select=id,name,plan,country,status,paid_until,pay_method,last_notice');
+  const rows = await db('restaurants?status=eq.active&paid_until=not.is.null&select=id,name,plan,plan_next,country,status,paid_until,pay_method,last_notice');
   const out = [];
   for (const r of rows) {
     if (r.last_notice === today()) continue;
     const left = daysTo(r.paid_until), until = fmtDay(r.paid_until), whish = r.pay_method !== 'card';
-    const plan = r.plan === 'yearly' ? 'Yearly subscription: $490/year' : 'Monthly subscription: $49/month';
+    const plan = (r.plan_next || r.plan) === 'yearly' ? 'Yearly subscription: $490/year' : 'Monthly subscription: $49/month';
     let o; try { o = await ownerOf(r.id); } catch (e) { continue; }
     if (!o) continue;
     const base = { customer_name: o.name, customer_email: o.email, restaurant_name: r.name, phone: o.phone || '-', plan, country: r.country === 'LB' ? 'Lebanon' : 'Qatar' };
