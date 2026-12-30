@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app/ql-system.css?v=20261230y">
+<link rel="stylesheet" href="app/ql-system.css?v=20261230z">
 <link rel="stylesheet" href="app/ql-site.css?v=20261224d">
 <style>
 :root{color-scheme:light dark;
@@ -421,7 +421,7 @@ footer.site .base{margin-top:36px;padding-top:20px;border-top:1px solid var(--li
   <h1>Log in</h1>
   <p class="sub">To your QL Hospitality Group workspace.</p>
   <form id="fIn" novalidate>
-   <label>Email<input id="lEmail" type="email" autocomplete="email"></label>
+   <label>Email or username<input id="lEmail" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
    <label>Password<input id="lPass" type="password" autocomplete="current-password"></label>
    <p class="err" id="lErr" aria-live="polite"></p>
    <button type="submit">Log in</button>
@@ -436,11 +436,11 @@ footer.site .base{margin-top:36px;padding-top:20px;border-top:1px solid var(--li
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="app/ql-i18n.js?v=20261230y"></script>
-<script src="app/ql-core.js?v=20261230y"></script>
-<script src="app/ql-config.js?v=20261230y"></script>
-<script src="app/ql-cloud.js?v=20261230y"></script>
-<script src="app/ql-ui.js?v=20261230y"></script>
+<script src="app/ql-i18n.js?v=20261230z"></script>
+<script src="app/ql-core.js?v=20261230z"></script>
+<script src="app/ql-config.js?v=20261230z"></script>
+<script src="app/ql-cloud.js?v=20261230z"></script>
+<script src="app/ql-ui.js?v=20261230z"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -732,9 +732,9 @@ $('fUp').addEventListener('submit',async e=>{
 $('fIn').addEventListener('submit',async e=>{
  e.preventDefault();
  const m=$('lEmail').value.trim(),p=$('lPass').value;
- if(!okMail(m)||!p){$('lErr').textContent='Enter your email and password.';return}
+ if(!(okMail(m)||QL.okUser(m))||!p){$('lErr').textContent='Enter your email or username, and your password.';return}
  $('lErr').textContent='';
- try{await QLS.login(m,p);e.target.reset()}catch(err){$('lErr').textContent='The email or password is not right.'}
+ try{await QLS.login(QL.loginMail(m),p);e.target.reset()}catch(err){$('lErr').textContent='The email, username or password is not right.'}
 });
 addEventListener('keydown',e=>{if(e.key==='Escape')$('v-app').classList.remove('open')});
 

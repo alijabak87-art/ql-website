@@ -47,6 +47,11 @@ QL.CHECKS = {
 QL.ROLES = {owner:'Owner',gm:'General Manager',exec:'Executive Chef',head:'Head Chef',sous:'Sous Chef',pm:'Purchasing Manager',bar:'Bar Manager'};
 QL.USER_ROLES = ['gm','exec','head','sous','pm','bar'];
 QL.MAX_USERS = 7;
+/* staff log in with a username: behind it sits a login address that never gets mail (the owner keeps a real email) */
+QL.STAFF_DOMAIN = 'users.hospitalityql.com';
+QL.okUser = u => /^[a-z0-9][a-z0-9._-]{2,29}$/.test(String(u || '').trim().toLowerCase());
+QL.loginMail = v => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v + '@' + QL.STAFF_DOMAIN; };
+QL.userName = e => { e = String(e || ''); return e.toLowerCase().endsWith('@' + QL.STAFF_DOMAIN) ? e.slice(0, e.indexOf('@')) : e; };
 const PERM = {alldept:['owner','gm','exec'],pl:['owner','gm','exec'],labour:['owner','gm','exec'],del:['owner','exec','head','bar'],users:['owner'],billing:['owner'],settings:['owner','gm','exec']};
 QL.can = (role, what) => (PERM[what] || []).includes(role);
 
