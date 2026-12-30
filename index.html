@@ -859,7 +859,7 @@ body.intool .qlback{display:grid}
 .kq-ck li{display:flex;gap:12px;align-items:flex-start;font-size:16px}
 .kq-ck li::before{content:"";flex:none;width:18px;height:18px;border:1.5px solid var(--brass);border-radius:4px;margin-top:3px}
 @media(max-width:560px){.kq-std div{grid-template-columns:minmax(0,1fr);gap:4px}}
-.kq-lockbox{margin-top:26px;background:var(--night);color:var(--cream);border-radius:22px;padding:clamp(20px,3vw,30px);display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+.kq-lockbox[hidden],.kq-lock[hidden]{display:none}.kq-lockbox{margin-top:26px;background:var(--night);color:var(--cream);border-radius:22px;padding:clamp(20px,3vw,30px);display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
 .kq-lockbox span{display:block;opacity:.75;font-size:15px;max-width:38em}
 @media(max-width:1000px){.kq-secs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.kq-secs{grid-template-columns:minmax(0,1fr)}}
