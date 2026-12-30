@@ -395,7 +395,7 @@ footer.site .base{margin-top:36px;padding-top:20px;border-top:1px solid var(--li
   <p class="sub">Start your free demo, then subscribe for <b>$49/month</b> or <b>$490/year</b> in USD.</p>
   <form id="fUp" novalidate>
    <div class="two"><label>Full name<input id="uName" autocomplete="name"></label><label>Restaurant<input id="uCo" autocomplete="organization"></label></div>
-   <label>Phone<input id="uPhone" type="tel" autocomplete="tel"></label><label>Username <small id="uLoginP">for logging in, e.g. ali</small><input id="uLogin" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username"></label><label>Work email<input id="uEmail" type="email" autocomplete="email"></label>
+   <label>Phone<input id="uPhone" type="tel" autocomplete="tel"></label><label>Username <small id="uLoginP">for logging in, e.g. user</small><input id="uLogin" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username"></label><label>Work email<input id="uEmail" type="email" autocomplete="email"></label>
    <label>Password <small>at least 8 characters</small><input id="uPass" type="password" autocomplete="new-password"></label>
    <label>Country<select id="uCountry"><option value="QA">Qatar</option><option value="LB">Lebanon</option></select></label>
    <label>Restaurant type<select id="uCuisine"><option value="lebanese">Lebanese restaurant</option><option value="french">French restaurant</option><option value="mediterranean">Greek restaurant</option><option value="italian">Italian restaurant</option><option value="turkish">Turkish restaurant</option><option value="coffee">Coffee shop / bites / bistro</option></select></label>
@@ -421,7 +421,7 @@ footer.site .base{margin-top:36px;padding-top:20px;border-top:1px solid var(--li
   <h1>Log in</h1>
   <p class="sub">To your QL Hospitality Group workspace.</p>
   <form id="fIn" novalidate>
-   <label>Email or username <small>e.g. ali@aliis</small><input id="lEmail" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+   <label>Email or username <small>e.g. user@restaurant</small><input id="lEmail" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
    <label>Password<input id="lPass" type="password" autocomplete="current-password"></label>
    <p class="err" id="lErr" aria-live="polite"></p>
    <button type="submit">Log in</button>
@@ -716,7 +716,7 @@ function openPay(d,rid){
  if(PAYCFG.env==='sandbox'&&!/[?&]paytest\b/.test(location.search))return;
  payLoad().then(()=>Paddle.Checkout.open({items:[{priceId:price,quantity:1}],customer:{email:d.email},customData:{rid:rid||'',restaurant:d.restaurant,plan:d.plan,country:d.country},settings:{displayMode:'overlay',locale:document.documentElement.lang==='ar'?'ar':'en'}})).catch(()=>toast('The payment page could not open. Please try again in a minute.'));
 }
-{const pv=()=>{const u=QL.slug($('uLogin').value),h=QL.slug($('uCo').value,18);$('uLoginP').textContent=u&&h?'you log in with '+u+'@'+h:'for logging in, e.g. ali'};$('uLogin').addEventListener('input',pv);$('uCo').addEventListener('input',pv)}
+{const pv=()=>{const u=QL.slug($('uLogin').value),h=QL.slug($('uCo').value,18);$('uLoginP').textContent=u&&h?'you log in with '+u+'@'+h:'for logging in, e.g. user'};$('uLogin').addEventListener('input',pv);$('uCo').addEventListener('input',pv)}
 $('fUp').addEventListener('submit',async e=>{
  e.preventDefault();
  const n=$('uName').value.trim(),c=$('uCo').value.trim(),m=$('uEmail').value.trim(),p=$('uPass').value;
@@ -735,7 +735,7 @@ $('fIn').addEventListener('submit',async e=>{
  e.preventDefault();
  const m=$('lEmail').value.trim(),p=$('lPass').value;
  const lm=m.replace(/\s+/,'@');
- if(!(okMail(m)||/^[a-z0-9]{2,30}@[a-z0-9]{2,20}$/i.test(lm))||!p){$('lErr').textContent='Enter your email or username@restaurant, and your password.';return}
+ if(!(okMail(m)||/^[a-z0-9]{2,30}@[a-z0-9]{2,20}$/i.test(lm))||!p){$('lErr').textContent='Enter your email or user@restaurant, and your password.';return}
  $('lErr').textContent='';
  try{await QLS.login(okMail(m)?m:lm.toLowerCase(),p);e.target.reset()}catch(err){$('lErr').textContent='The email, username or password is not right.'}
 });
