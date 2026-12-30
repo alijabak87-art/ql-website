@@ -733,7 +733,7 @@ footer.bghost::before{content:"";position:absolute;left:0;right:0;top:0;height:1
 @keyframes niTemp{0%,100%{transform:scaleY(1)}45%{transform:scaleY(.35)}70%{transform:scaleY(.55)}}
 @keyframes niKey{0%,100%{transform:scaleY(1)}45%{transform:scaleY(-1)}60%{transform:scaleY(-1)}}
 body.paused .ni .mv,body.paused .ni .st{animation:none!important}
-@media(prefers-reduced-motion:reduce){.ni .mv,.ni .st{animation:none!important}}
+
 @media(min-width:1121px) and (max-width:1279px){header nav>a,.nav .links>a{display:inline-flex;flex-direction:column;align-items:center;gap:3px;line-height:1.1}header nav>a>.ni,.nav .links>a>.ni{margin:0;width:16px;height:16px}}
 
 /* footer icons: same five, quiet cycle while the footer is on screen */
@@ -780,10 +780,7 @@ body.intool .qlback{display:grid}
 .rv{opacity:0;transform:translateY(30px);transition:opacity 1s ease,transform 1s cubic-bezier(.2,.7,.1,1)}
 .rv.in{opacity:1;transform:none}
 
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}
-.hero h1 .w>span{transform:none}.hero .sub,.hero .cta{opacity:1}.rv{opacity:1;transform:none}
-.order,.service{height:auto}.order .stick,.service .stick{position:static;height:auto;padding:100px 0}
-.anim{opacity:1;transform:none}.bgfx{display:none}header::after,header::before,footer.bghost::before{animation:none}.fx-flame,.fx-steam,.fx-spark,.fx-sweep{display:none}.tkt{opacity:1;transform:rotate(2deg)}.mo{display:none}#a-openings .ahero::before,#a-openings .ahero::after{display:none}.ticket{transform:none}.ticket .stamp{opacity:.9;transform:rotate(-8deg)}.plate{transform:none;opacity:1}.fig,.line{opacity:1;transform:none}.track{overflow-x:auto;width:auto;padding-inline:18px}}
+/* motion runs on every device; visitors can still stop it with the Pause motion button */
 
 .posup{margin-top:56px;padding-top:36px;border-top:1px solid rgba(0,0,0,.08);text-align:center}
 .posup h3{font-size:1.5rem;margin:.3em 0 .4em}
@@ -1160,7 +1157,9 @@ body.intool .qlback{display:grid}
 <script>
 {
 const $=s=>document.querySelector(s);
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Many laptops have Windows "animation effects" off, which turned all motion off here. The site now moves everywhere,
+   like on a phone; with that setting on, only the scroll parallax stays still, and the Pause motion button stops the rest. */
+const reduce=false,calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* header logo: drops once when the page is showing, then stays still */
 const lg=document.querySelector('header .logo .qlmark');
@@ -1233,7 +1232,7 @@ const count=()=>{counted=true;document.querySelectorAll('.landing [data-to]').fo
 let ticking=false;
 const heroCopy=$('.hero .copy'),wa=$('.wa');
 const frame=()=>{ticking=false;onHd();if(typeof drift==='function')drift();wa.classList.toggle('show',scrollY>innerHeight*.5);
- if(!reduce&&scrollY<innerHeight){heroCopy.style.transform=`translate3d(0,${scrollY*.25}px,0)`;heroCopy.style.opacity=String(1-scrollY/(innerHeight*.9))}
+ if(!calm&&scrollY<innerHeight){heroCopy.style.transform=`translate3d(0,${scrollY*.25}px,0)`;heroCopy.style.opacity=String(1-scrollY/(innerHeight*.9))}
  if(reduce)return;
  const a=prog(order);const t=Math.min(1,a/.75);
  ticket.style.transform=`translateY(${-100+100*ease(t)}%)`;
@@ -1299,7 +1298,7 @@ function gRefresh(){if(typeof moLabel==='function')moLabel();const l=$('#cdl');i
 const sio=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('play',e.isIntersecting&&!window.qlPaused)),{threshold:.2});
 const SC=[...document.querySelectorAll('.scene')];SC.forEach(x=>sio.observe(x));
 /* photos drift as you scroll */
-function drift(){if(reduce||window.qlPaused)return;const PAR=[['.st img',.06],['.deck',.08],['.pj .swap img',.05],['.close .swap img',.06],['.ahero>img',.22],['.rscn .lyw',.07]];for(const[q,f]of PAR)document.querySelectorAll(q).forEach(el=>{const r=el.getBoundingClientRect();if(!r.height||r.bottom<-200||r.top>innerHeight+200)return;el.style.translate='0 '+(-(r.top+r.height/2-innerHeight/2)*f).toFixed(1)+'px'})}
+function drift(){if(calm||window.qlPaused)return;const PAR=[['.st img',.06],['.deck',.08],['.pj .swap img',.05],['.close .swap img',.06],['.ahero>img',.22],['.rscn .lyw',.07]];for(const[q,f]of PAR)document.querySelectorAll(q).forEach(el=>{const r=el.getBoundingClientRect();if(!r.height||r.bottom<-200||r.top>innerHeight+200)return;el.style.translate='0 '+(-(r.top+r.height/2-innerHeight/2)*f).toFixed(1)+'px'})}
 /* one button pauses all motion */
 const mo=$('#mo');
 function moLabel(){const mo=document.getElementById('mo');if(!mo)return;const l=tr(window.qlPaused?'Play motion':'Pause motion');mo.setAttribute('aria-label',l);mo.title=l;mo.setAttribute('aria-pressed',String(!!window.qlPaused))}
@@ -1313,9 +1312,9 @@ const LIGHT=/\b(what|calm|consult|agrid|pk|pknote)\b/;bgHosts.forEach(h=>{const 
 document.querySelectorAll('.ahero[data-video]').forEach(h=>{if(reduce)return;const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='none';v.poster=h.querySelector('img').getAttribute('src');v.className='ahv vclip-h';h.querySelector('img').after(v);new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!window.qlPaused){if(!v.src)v.src=h.dataset.video;(v.play()||{catch(){}}).catch(()=>{})}else v.pause()}),{threshold:.1}).observe(h)});
 document.querySelectorAll('.rscn[data-video]').forEach(sc=>{const src=sc.dataset.video;if(!src||reduce)return;const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='none';v.poster=sc.querySelector('.ly').getAttribute('src');v.src=src;v.className='vclip';v.style.objectPosition=sc.querySelector('.ly').style.objectPosition;sc.querySelector('.lyw').after(v);new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!window.qlPaused)(v.play()||{catch(){}}).catch(()=>{});else v.pause()}),{threshold:.2}).observe(sc)});
 /* header icons: one quiet move at a time, passing along the bar */
-(()=>{const ic=[...document.querySelectorAll('header .ni,.nav .ni')];if(!ic.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;let k=0;setInterval(()=>{if(window.qlPaused||document.hidden)return;const el=ic[k%ic.length];k++;el.classList.remove('go');void el.getBoundingClientRect();el.classList.add('go');setTimeout(()=>el.classList.remove('go'),1500)},2600)})();
+(()=>{const ic=[...document.querySelectorAll('header .ni,.nav .ni')];if(!ic.length)return;let k=0;setInterval(()=>{if(window.qlPaused||document.hidden)return;const el=ic[k%ic.length];k++;el.classList.remove('go');void el.getBoundingClientRect();el.classList.add('go');setTimeout(()=>el.classList.remove('go'),1500)},2600)})();
 /* footer icons cycle only while the footer is visible */
-(()=>{const ic=[...document.querySelectorAll('footer .ficons .ni')];if(!ic.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;let on=false,k=0;new IntersectionObserver(es=>es.forEach(e=>on=e.isIntersecting)).observe(ic[0].closest('footer'));setInterval(()=>{if(!on||window.qlPaused||document.hidden)return;const el=ic[k%ic.length];k++;el.classList.remove('go');void el.getBoundingClientRect();el.classList.add('go');setTimeout(()=>el.classList.remove('go'),1500)},2200)})();
+(()=>{const ic=[...document.querySelectorAll('footer .ficons .ni')];if(!ic.length)return;let on=false,k=0;new IntersectionObserver(es=>es.forEach(e=>on=e.isIntersecting)).observe(ic[0].closest('footer'));setInterval(()=>{if(!on||window.qlPaused||document.hidden)return;const el=ic[k%ic.length];k++;el.classList.remove('go');void el.getBoundingClientRect();el.classList.add('go');setTimeout(()=>el.classList.remove('go'),1500)},2200)})();
 /* knowledge section: 30 kitchen notes in 6 topics */
 const CATS=[
  {id:'plating',name:'Dish design and plating',img:'plating.jpg',alt:'A chef plating a dish',lede:'Flavor comes first. Presentation should express the idea of the dish, never cover a weak one.'},
