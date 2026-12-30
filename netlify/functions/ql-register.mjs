@@ -1,7 +1,7 @@
 // Called by the sign-up page after a customer subscribes. Checks the new restaurant in Supabase,
 // makes a signed Activate link and emails it to the owner through EmailJS (server side).
 // Until the environment variables are set it does nothing, and the page sends the owner email itself (without the link).
-import { env, json, okRid, clip, ready, getRestaurant, renewLink } from '../lib/ql-shared.mjs';
+import { env, json, okRid, clip, ready, getRestaurant, renewLink, choice } from '../lib/ql-shared.mjs';
 
 const DAYS = 14, FRESH_MIN = 60;
 
@@ -22,8 +22,8 @@ export default async req => {
   const params = {
     customer_name: name, customer_email: email, restaurant_name: rec.name, phone, plan, country, payment_method: 'Whish',
     signup_time: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Qatar' }) + ' (Doha time)', activate_link: link,
-    subject: `New subscription, pay via Whish from ${phone}: ${rec.name}`,
-    message: `Payment via Whish. Match the transfer by the sender's phone number: ${phone}. Restaurant: ${rec.name}. Customer: ${name} (${email}). Plan: ${plan}. Country: ${country}. When the Whish transfer from this number arrives, press Activate.`
+    subject: `New subscription: ${rec.name}, ${choice(rec).label} ${choice(rec).amount} via Whish from ${phone}`,
+    message: `The customer chose ${choice(rec).label}: expect ${choice(rec).amount} via Whish. Match the transfer by the sender's phone number: ${phone}. Restaurant: ${rec.name}. Customer: ${name} (${email}). Plan: ${plan}. Country: ${country}. When the Whish transfer from this number arrives, press Activate and pick 1 month or 1 year for what they paid.`
   };
   try {
     const r = await fetch('https://api.emailjs.com/api/v1.0/email/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ service_id: svc, template_id: tpl, user_id: pub, accessToken: priv, template_params: params }) });
