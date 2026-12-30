@@ -1160,7 +1160,7 @@ scr('users', 'Users & roles', 'account', () => {
 
 /* BILLING */
 /* Payment details shown on the payment page. Whish is live; the bank block shows only once its details are filled in. */
-const PAYDETAILS = {accountName: '', bank: '', iban: '', swift: '', currency: '', wish: '+961 81 994 211', whishQr: ''};
+const PAYDETAILS = {accountName: '', bank: '', iban: '', swift: '', currency: '', wish: '+961 81 994 211', whishQr: 'app/whish-qr.png'};
 const hasBank = () => !!(PAYDETAILS.bank || PAYDETAILS.iban || PAYDETAILS.accountName);
 function payDetailsHtml() {
  const wa = PAYDETAILS.wish.replace(/\D/g, '');
