@@ -1,7 +1,7 @@
 // Called by the sign-up page after a customer subscribes. Checks the new restaurant in Supabase,
 // makes a signed Activate link and emails it to the owner through EmailJS (server side).
 // Until the environment variables are set it does nothing, and the page sends the owner email itself (without the link).
-import { env, json, okRid, sign, clip, ready, getRestaurant } from '../lib/ql-shared.mjs';
+import { env, json, okRid, clip, ready, getRestaurant, renewLink } from '../lib/ql-shared.mjs';
 
 const DAYS = 14, FRESH_MIN = 60;
 
@@ -13,8 +13,7 @@ export default async req => {
   let rec; try { rec = await getRestaurant(d.rid); } catch (e) { return json({ ok: false }, 502); }
   // only a restaurant that was just created and still waits for payment gets an email, so the link can't be used to send mail at will
   if (!rec || rec.status !== 'pending' || Date.now() - Date.parse(rec.created_at) > FRESH_MIN * 6e4) return json({ ok: true, ownerMailed: false });
-  const exp = Date.now() + DAYS * 864e5;
-  const link = `${new URL(req.url).origin}/.netlify/functions/ql-activate?rid=${d.rid}&exp=${exp}&sig=${sign(env('QL_ACTIVATE_SECRET'), d.rid, exp)}`;
+  const link = renewLink(new URL(req.url).origin, rec, DAYS);
   const svc = env('EMAILJS_SERVICE_ID'), tpl = env('EMAILJS_OWNER_TEMPLATE'), pub = env('EMAILJS_PUBLIC_KEY'), priv = env('EMAILJS_PRIVATE_KEY');
   if (!svc || !tpl || !pub || !priv) return json({ ok: true, ownerMailed: false });
   const phone = clip(d.phone, 40) || '-', name = clip(d.name), email = clip(d.email);

@@ -1171,10 +1171,12 @@ function payDetailsHtml() {
 }
 function billingHtml(gate) {
  const r = ctx.r, active = r.status === 'active';
- return head(gate ? 'Your workspace is almost ready' : 'Plan & billing', gate ? 'The system opens for subscribers. Pay for your plan and QL activates your workspace.' : 'Your subscription and how to pay.') +
-  `<div class="qs-g3">` + panel('Your plan', `<div class="qs-form2">` + field('Subscription', `<select class="qs-in" data-acct="plan"${ctx.demo ? ' disabled' : ''}><option value="monthly"${r.plan === 'monthly' ? ' selected' : ''}>${T('Monthly subscription: $49/month')}</option><option value="yearly"${r.plan === 'yearly' ? ' selected' : ''}>${T('Yearly subscription: $490/year')}</option></select>`) + `</div><p>${T('Status:')} ${badge(ctx.demo ? 'Demo' : active ? 'Active' : 'Waiting for payment', active ? 'good' : 'gold')}</p><p class="qs-mute">${T('Includes the owner and 7 users.')}</p>`) +
+ const paused = r.status === 'suspended', pu = r.paidUntil ? new Date(r.paidUntil).toLocaleDateString(undefined, {day: 'numeric', month: 'long', year: 'numeric'}) : '';
+ return head(paused ? 'Your subscription is paused' : gate ? 'Your workspace is almost ready' : 'Plan & billing', paused ? 'Your subscription was not renewed, so the system is paused. All your data is kept. Pay via Whish and send us the transfer screenshot on WhatsApp, and QL opens it again as it was.' : gate ? 'The system opens for subscribers. Pay for your plan and QL activates your workspace.' : 'Your subscription and how to pay.') +
+  `<div class="qs-g3">` + panel('Your plan', `<div class="qs-form2">` + field('Subscription', `<select class="qs-in" data-acct="plan"${ctx.demo ? ' disabled' : ''}><option value="monthly"${r.plan === 'monthly' ? ' selected' : ''}>${T('Monthly subscription: $49/month')}</option><option value="yearly"${r.plan === 'yearly' ? ' selected' : ''}>${T('Yearly subscription: $490/year')}</option></select>`) + `</div><p>${T('Status:')} ${badge(ctx.demo ? 'Demo' : active ? 'Active' : 'Waiting for payment', active ? 'good' : 'gold')}</p><p class="qs-mute">${T('Includes the owner and 7 users.')}</p>${pu ? `<p>${T('Paid until {d}', {d: esc(pu)})}</p>` : ''}${r.payMethod === 'card' && !paused ? `<p class="qs-mute">${T('Renews by itself each period on your card.')}</p>` : ''}`) +
   panel('How to pay', `<ol class="qs-ul"><li>${T(hasBank() ? 'Pay by bank transfer or Whish.' : 'Pay via Whish.')}</li><li>${T('Next step: your subscription is activated within 24 hours of payment, and your workspace opens.')}</li></ol>${payDetailsHtml()}`) +
-  panel('Preview', `<p class="qs-mute">${T('This is a preview without the payment server. To see the full system now, open the free demo.')}</p><div class="qs-actions">${!ctx.demo ? `<button type="button" class="ghost" data-act="openDemo">${T('Open the free demo')}</button>` : ''}</div>`) + `</div>`;
+  (cloud() && !gate && role() === 'owner' ? panel('Start again in a new place', `<p class="qs-mute">${T('Moving to another restaurant? Reset erases all of this restaurant\'s data and its staff users, and you start from zero. Your subscription and your own login stay.')}</p>` + (ui.reset ? `<div class="qs-warn"><b>${T('Are you sure? This erases everything permanently.')}</b><p>${T('Items, recipes, suppliers, inventory, sales, food cost, P&L, staff rota, food safety records and all staff users are deleted and cannot be brought back. If you are not sure, press Cancel.')}</p></div><form class="qs-add" data-act-form="resetData"><label>${T('Your username or email')}<input name="login" required autocapitalize="none" autocomplete="username"></label><label>${T('Your password')}<input name="pass" type="password" required autocomplete="current-password"></label><label>${T('Type the restaurant name: {n}', {n: esc(r.name)})}<input name="confirm" required autocomplete="off"></label><button type="submit" class="danger">${T('Erase all data')}</button><button type="button" class="ghost" data-act="resetCancel">${T('Cancel')}</button></form>` : `<div class="qs-actions"><button type="button" class="ghost" data-act="resetOpen">${T('Reset data')}</button></div>`)) : '') +
+  (cloud() ? '' : panel('Preview', `<p class="qs-mute">${T('This is a preview without the payment server. To see the full system now, open the free demo.')}</p><div class="qs-actions">${!ctx.demo ? `<button type="button" class="ghost" data-act="openDemo">${T('Open the free demo')}</button>` : ''}</div>`)) + `</div>`;
 }
 scr('billing', 'Plan & billing', 'account', () => billingHtml(false), 'billing');
 
@@ -1346,7 +1348,10 @@ function fillShell() {
  $('qsLang').textContent = window.QLI18N && QLI18N.lang() === 'ar' ? 'English' : 'عربي';
  const ban = $('qsBanner');
  if (ctx.demo) { ban.hidden = false; ban.innerHTML = `<span>${T('Free demo: a sample restaurant with sample data, so you can try every section. Changes stay in this browser.')}</span><button type="button" class="ghost sm" data-act="demoReset">${T('Reset the demo')}</button><a href="#signup">${T('Create your account')}</a>`; }
- else ban.hidden = true;
+ else if (ctx.r.status === 'active' && ctx.r.paidUntil && ctx.r.payMethod !== 'card' && Date.parse(ctx.r.paidUntil) - Date.now() < 5 * 864e5) {
+  const d = Math.ceil((Date.parse(ctx.r.paidUntil) - Date.now()) / 864e5);
+  ban.hidden = false; ban.innerHTML = `<span>${d > 0 ? T('Your subscription ends in {d} days. Pay via Whish to keep the system open.', {d}) : T('Your subscription has ended. The system pauses in {d} days unless you renew (your data is kept).', {d: Math.max(0, 3 + d)})}</span><a href="#app-billing">${T('How to pay')}</a>`;
+ } else ban.hidden = true;
 }
 
 let focusSig = null;
@@ -1552,6 +1557,12 @@ function bind() {
   if (act === 'grnLine') { const it = findItem(data.item); if (!it) { toast(T('Item not found in ITEMS.')); return; } if (!ui.grn.sup) ui.grn.sup = it.sup || ''; ui.grn.lines.push({item: it.id, ordered: null, qty: num(data.qty), price: E.ic[it.id].cur}); render(); return; }
   if (act === 'cnSave') return cnSave(f, data);
   if (act === 'userAdd') return userAdd(data);
+  if (act === 'resetData') {
+   if (data.confirm.trim().toLowerCase() !== ctx.r.name.trim().toLowerCase()) { toast(T('The restaurant name does not match.')); return; }
+   if (!confirm(T('Last check: erase all data of {n} permanently? This cannot be undone.', {n: ctx.r.name}))) return;
+   try { await QL.cloud.resetWorkspace(data); } catch (er) { toast(er.message === 'bad' ? T('The username or password is not right.') : er.message === 'confirm' ? T('The restaurant name does not match.') : T('Could not reset. Check the internet and try again.')); return; }
+   ui.reset = false; cloudW = null; toast(T('All data was erased. You start from zero.')); setTimeout(() => location.reload(), 900); return;
+  }
   if (act === 'fsLog') { return; const r = {id: uid()}; tpl.cols.forEach((c, i) => { r['f' + i] = data['f' + i] || ''; }); (W.fsLog[tpl.k] = W.fsLog[tpl.k] || []).push(r); save(); render(); toast(fsStatus(tpl, r) === false ? T('Saved. The reading is outside the limit: write the corrective action.') : T('Saved.')); return; }
   if (act === 'certAdd' || act === 'sickAdd') { let file = null; const fl = f.querySelector('input[type=file]').files[0]; if (fl) { if (fl.size > 4e6) { toast(T('The file is too big (4 MB at most).')); return; } file = {name: fl.name, data: fl.type.startsWith('image/') ? await resizeImage(fl, 1600, 0.75) : await fileToData(fl)}; }
    if (act === 'certAdd') W.certs.push({id: uid(), type: data.type, name: data.name, no: data.no || '', issue: data.issue || '', expiry: data.expiry || '', file});
@@ -1670,6 +1681,8 @@ const A = {
  posTemplate: () => download('QL-sales-template.csv', 'date,time,receipt_no,location,item_code,item_name,qty,unit_price,discount,void\n2027-01-15,13:42,R-10234,Main Kitchen,HUM01,Hummus,2,6.50,0,false\n'),
  posImport: () => { const pv = posPreview(); if (!pv.ok.length) { toast(T('Nothing to import.')); return; } const batch = uid(); pv.ok.forEach(r => W.sales.push({id: uid(), date: r.date, time: r.time || '', dish: r.dish, qty: r.qty, src: 'pos', batch})); W.settings.posMap = ui.posImp.map; W.settings.posLast = QL.today(); ui.posImp = null; save(); render(); toast(T('{n} sales rows imported.', {n: pv.ok.length})); },
  posCancel: () => { ui.posImp = null; render(); },
+ resetOpen: () => { ui.reset = true; render(); },
+ resetCancel: () => { ui.reset = false; render(); },
  paydet: t => { const b = $('qsPayBody'); if (!b) return; b.hidden = !b.hidden; t.setAttribute('aria-expanded', String(!b.hidden)); },
  openDemo: t => { const to = 'app-' + (typeof t === 'string' && t ? t : 'overview'), was = QL.current(); if (!(was && was.demo)) { QL.setSession({rid: 'demo', uid: 'owner'}); QL.LS.del('qls-ws-demo'); ctx = null; } if (location.hash === '#' + to) route(to); else location.hash = to; },
  demoReset: () => { W = QL.demoWS(); save(); ui = {mdOpen: ui.mdOpen}; render(); toast(T('The demo is back to its sample data.')); },

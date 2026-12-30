@@ -51,7 +51,7 @@ async function loadMe0() {
   users = (mm || []).filter(x => x.role !== 'owner').map(x => ({id: x.user_id, name: x.name, email: x.email, login: x.login || '', role: x.role, dept: x.dept}));
   logins = (ll || []).map(l => ({uid: l.user_id, name: l.name, role: l.role, at: l.at}));
  } else owner = {id: 'owner', name: '', email: '', role: 'owner'};
- const r = {id: rr.id, handle: rr.handle || '', name: rr.name, plan: rr.plan, cuisine: rr.cuisine, country: rr.country, status: rr.status, activatedAt: rr.activated_at, created: Date.parse(rr.created_at), cloud: true, owner, users, logins, outbox: []};
+ const r = {id: rr.id, handle: rr.handle || '', name: rr.name, plan: rr.plan, cuisine: rr.cuisine, country: rr.country, status: rr.status, activatedAt: rr.activated_at, paidUntil: rr.paid_until || null, payMethod: rr.pay_method || 'whish', created: Date.parse(rr.created_at), cloud: true, owner, users, logins, outbox: []};
  const u = m.role === 'owner' ? owner : {id: m.user_id, name: m.name, email: m.email, login: m.login || '', role: m.role, dept: m.role === 'bar' ? 'Bar' : m.dept};
  C.me = {r, u};
  return C.me;
@@ -112,6 +112,12 @@ C.addUser = async ({name, email, role, dept, pass}) => {
  await loadMe();
 };
 C.setMyLogin = async login => { const {error} = await sb.rpc('set_my_login', {p_login: login}); if (error) throw fail(error); await loadMe(); };
+/* the owner starts again in a new place: the database checks the login and password, then wipes the working data */
+C.resetWorkspace = async ({login, pass, confirm}) => {
+ const {error} = await sb.rpc('reset_workspace', {p_login: String(login || '').trim().toLowerCase(), p_pass: pass, p_confirm: confirm});
+ if (error) throw new Error(/bad login/.test(error.message) ? 'bad' : /confirm/.test(error.message) ? 'confirm' : 'error');
+ stopPoll(); W = null; rev = {}; base = {}; await loadMe();
+};
 C.removeUser = async id => { const {error} = await sb.rpc('remove_member', {p_user: id}); if (error) throw fail(error); await loadMe(); };
 C.setPassword = async (id, pass) => { const {error} = await sb.rpc('set_member_password', {p_user: id, p_pass: pass}); if (error) throw fail(error); };
 C.setDept = async (id, dept) => { const {error} = await sb.rpc('set_member_dept', {p_user: id, p_dept: dept}); if (error) throw fail(error); await loadMe(); };
