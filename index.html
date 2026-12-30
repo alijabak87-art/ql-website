@@ -1366,9 +1366,10 @@ const kMe=()=>{try{if(!localStorage.getItem('qls-cloud-auth'))return null;const 
 const kSub=()=>{if(kMe())return true;try{const se=JSON.parse(localStorage.getItem('qls-session-v1')),ac=JSON.parse(localStorage.getItem('qls-accounts-v1'));const r=se&&ac&&ac.restaurants&&ac.restaurants[se.rid];return !!(r&&r.status==='active')}catch(e){return false}};
 /* signed in: the header shows the restaurant and the name under it (as inside the system), and the Subscribe / Explore buttons go */
 (()=>{const me=kMe();if(!me)return;document.documentElement.classList.add('qlin');
- const li=document.querySelector('.bar a.sm[href="platform.html#login"]');
+ const li=document.querySelector('.bar a.sm[href*="platform"][href$="#login"]');
  if(li){const a=document.createElement('a');a.className='qlme';a.href='platform.html#app-dashboard';a.innerHTML=`<b>${kEsc(me.rn)}</b>${me.on?`<small>${kEsc(me.on)}</small>`:''}`;li.replaceWith(a)}
- document.querySelectorAll('a[href="#bundles"],a[href="platform.html#app-demo"],a[href="platform.html#signup"]').forEach(a=>a.hidden=true);
+ /* the host can rewrite platform.html to /platform, so match the end of the link */
+ document.querySelectorAll('a[href$="#bundles"],a[href*="platform"][href$="#app-demo"],a[href*="platform"][href$="#signup"]').forEach(a=>a.hidden=true);
  document.querySelectorAll('.close > .wrap').forEach(w=>w.hidden=true);})();
 let kBook=Object.keys(RBT)[0];
 const kRb=()=>{const b=RBT[kBook];kById('kRbTabs').innerHTML=Object.keys(RBT).map(k=>`<button type="button" role="tab" data-kbook="${kEsc(k)}" aria-selected="${k===kBook}">${kEsc(k)}</button>`).join('');
