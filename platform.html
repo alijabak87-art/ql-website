@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app/ql-system.css?v=20261230z">
+<link rel="stylesheet" href="app/ql-system.css?v=20261230u">
 <link rel="stylesheet" href="app/ql-site.css?v=20261224d">
 <style>
 :root{color-scheme:light dark;
@@ -395,7 +395,7 @@ footer.site .base{margin-top:36px;padding-top:20px;border-top:1px solid var(--li
   <p class="sub">Start your free demo, then subscribe for <b>$49/month</b> or <b>$490/year</b> in USD.</p>
   <form id="fUp" novalidate>
    <div class="two"><label>Full name<input id="uName" autocomplete="name"></label><label>Restaurant<input id="uCo" autocomplete="organization"></label></div>
-   <label>Phone<input id="uPhone" type="tel" autocomplete="tel"></label><label>Work email<input id="uEmail" type="email" autocomplete="email"></label>
+   <label>Phone<input id="uPhone" type="tel" autocomplete="tel"></label><label>Username <small id="uLoginP">for logging in, e.g. ali</small><input id="uLogin" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username"></label><label>Work email<input id="uEmail" type="email" autocomplete="email"></label>
    <label>Password <small>at least 8 characters</small><input id="uPass" type="password" autocomplete="new-password"></label>
    <label>Country<select id="uCountry"><option value="QA">Qatar</option><option value="LB">Lebanon</option></select></label>
    <label>Restaurant type<select id="uCuisine"><option value="lebanese">Lebanese restaurant</option><option value="french">French restaurant</option><option value="mediterranean">Greek restaurant</option><option value="italian">Italian restaurant</option><option value="turkish">Turkish restaurant</option><option value="coffee">Coffee shop / bites / bistro</option></select></label>
@@ -421,7 +421,7 @@ footer.site .base{margin-top:36px;padding-top:20px;border-top:1px solid var(--li
   <h1>Log in</h1>
   <p class="sub">To your QL Hospitality Group workspace.</p>
   <form id="fIn" novalidate>
-   <label>Email or username<input id="lEmail" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+   <label>Email or username <small>e.g. ali@aliis</small><input id="lEmail" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
    <label>Password<input id="lPass" type="password" autocomplete="current-password"></label>
    <p class="err" id="lErr" aria-live="polite"></p>
    <button type="submit">Log in</button>
@@ -436,11 +436,11 @@ footer.site .base{margin-top:36px;padding-top:20px;border-top:1px solid var(--li
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="app/ql-i18n.js?v=20261230z"></script>
-<script src="app/ql-core.js?v=20261230z"></script>
-<script src="app/ql-config.js?v=20261230z"></script>
-<script src="app/ql-cloud.js?v=20261230z"></script>
-<script src="app/ql-ui.js?v=20261230z"></script>
+<script src="app/ql-i18n.js?v=20261230u"></script>
+<script src="app/ql-core.js?v=20261230u"></script>
+<script src="app/ql-config.js?v=20261230u"></script>
+<script src="app/ql-cloud.js?v=20261230u"></script>
+<script src="app/ql-ui.js?v=20261230u"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -716,6 +716,7 @@ function openPay(d,rid){
  if(PAYCFG.env==='sandbox'&&!/[?&]paytest\b/.test(location.search))return;
  payLoad().then(()=>Paddle.Checkout.open({items:[{priceId:price,quantity:1}],customer:{email:d.email},customData:{rid:rid||'',restaurant:d.restaurant,plan:d.plan,country:d.country},settings:{displayMode:'overlay',locale:document.documentElement.lang==='ar'?'ar':'en'}})).catch(()=>toast('The payment page could not open. Please try again in a minute.'));
 }
+{const pv=()=>{const u=QL.slug($('uLogin').value),h=QL.slug($('uCo').value,18);$('uLoginP').textContent=u&&h?'you log in with '+u+'@'+h:'for logging in, e.g. ali'};$('uLogin').addEventListener('input',pv);$('uCo').addEventListener('input',pv)}
 $('fUp').addEventListener('submit',async e=>{
  e.preventDefault();
  const n=$('uName').value.trim(),c=$('uCo').value.trim(),m=$('uEmail').value.trim(),p=$('uPass').value;
@@ -723,18 +724,20 @@ $('fUp').addEventListener('submit',async e=>{
  const uErr=t=>{const el=$('uErr');el.textContent=t;toast(t);try{el.scrollIntoView({block:'center'})}catch(x){}};
  if(!n||!okMail(m)){uErr('Please add your name and a valid email.');return}
  if(p.length<8){uErr('The password needs at least 8 characters.');return}
+ const lg=$('uLogin').value.trim().toLowerCase();if(!QL.okUser(lg)){uErr('Please add a username: 2 to 30 letters (a to z) or numbers.');return}
  if($('uPhone').value.replace(/\D/g,'').length<7){uErr('Please add your phone number. We use it to match your Whish payment.');return}
  $('uErr').textContent='';
- const sd={name:n,restaurant:c||'My kitchen',phone:(v=>/^\+\d{3}$/.test(v)?'':v)($('uPhone').value.trim()),email:m,pass:p,plan:$('uPlan').value,cuisine:$('uCuisine').value,country:$('uCountry').value};
+ const sd={name:n,restaurant:c||'My kitchen',phone:(v=>/^\+\d{3}$/.test(v)?'':v)($('uPhone').value.trim()),email:m,pass:p,login:lg,plan:$('uPlan').value,cuisine:$('uCuisine').value,country:$('uCountry').value};
  try{await QLS.signup(sd);{const s=window.QL&&QL.session();registerSub(sd,s&&s.rid).then(done=>sendSubMails(sd,done));openPay(sd,s&&s.rid)}e.target.reset();toast('Account created. Welcome to QL Hospitality Group.')}
  catch(err){uErr(err.message==='exists'?'This email already has an account. Log in instead.':err.message==='confirm'?'Check your email to confirm the account, then log in.':err.message==='offline'?'Could not reach the QL server. Check the internet and try again.':'Sorry, the account could not be created.')}
 });
 $('fIn').addEventListener('submit',async e=>{
  e.preventDefault();
  const m=$('lEmail').value.trim(),p=$('lPass').value;
- if(!(okMail(m)||QL.okUser(m))||!p){$('lErr').textContent='Enter your email or username, and your password.';return}
+ const lm=m.replace(/\s+/,'@');
+ if(!(okMail(m)||/^[a-z0-9]{2,30}@[a-z0-9]{2,20}$/i.test(lm))||!p){$('lErr').textContent='Enter your email or username@restaurant, and your password.';return}
  $('lErr').textContent='';
- try{await QLS.login(QL.loginMail(m),p);e.target.reset()}catch(err){$('lErr').textContent='The email, username or password is not right.'}
+ try{await QLS.login(okMail(m)?m:lm.toLowerCase(),p);e.target.reset()}catch(err){$('lErr').textContent='The email, username or password is not right.'}
 });
 addEventListener('keydown',e=>{if(e.key==='Escape')$('v-app').classList.remove('open')});
 

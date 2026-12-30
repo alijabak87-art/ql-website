@@ -47,11 +47,16 @@ QL.CHECKS = {
 QL.ROLES = {owner:'Owner',gm:'General Manager',exec:'Executive Chef',head:'Head Chef',sous:'Sous Chef',pm:'Purchasing Manager',bar:'Bar Manager'};
 QL.USER_ROLES = ['gm','exec','head','sous','pm','bar'];
 QL.MAX_USERS = 7;
-/* staff log in with a username: behind it sits a login address that never gets mail (the owner keeps a real email) */
+/* logins by username, like an email: name@restaurant (ali@aliis, mohammad@aliis).
+   Each restaurant has a short code (its handle) from its name. Staff have no email: behind their username sits
+   a login address that never gets mail. The owner keeps the email they subscribed with too. */
 QL.STAFF_DOMAIN = 'users.hospitalityql.com';
-QL.okUser = u => /^[a-z0-9][a-z0-9._-]{2,29}$/.test(String(u || '').trim().toLowerCase());
-QL.loginMail = v => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v + '@' + QL.STAFF_DOMAIN; };
-QL.userName = e => { e = String(e || ''); return e.toLowerCase().endsWith('@' + QL.STAFF_DOMAIN) ? e.slice(0, e.indexOf('@')) : e; };
+QL.slug = (t, n = 30) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, n);
+QL.okUser = u => /^[a-z0-9]{2,30}$/.test(String(u || '').trim().toLowerCase());
+QL.isMail = v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v || '').trim());
+QL.staffMail = (user, handle) => QL.slug(user) + '@' + handle + '.' + QL.STAFF_DOMAIN;
+QL.loginName = (login, handle) => login && handle ? login + '@' + handle : '';
+QL.userName = e => { e = String(e || '').toLowerCase(); const m = e.match(/^([^@]+)@([^@.]+)\.users\.hospitalityql\.com$/); return m ? m[1] + '@' + m[2] : e; };
 const PERM = {alldept:['owner','gm','exec'],pl:['owner','gm','exec'],labour:['owner','gm','exec'],del:['owner','exec','head','bar'],users:['owner'],billing:['owner'],settings:['owner','gm','exec']};
 QL.can = (role, what) => (PERM[what] || []).includes(role);
 

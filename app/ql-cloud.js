@@ -45,14 +45,14 @@ async function loadMe0() {
  if (!m) { C.me = null; return null; }
  const {data: rr, error: e2} = await sb.from('restaurants').select('*').eq('id', m.restaurant_id).single();
  if (e2) throw fail(e2);
- let users = [], logins = [], owner = {id: 'owner', name: m.name, email: m.email, phone: m.phone, role: 'owner'};
+ let users = [], logins = [], owner = {id: 'owner', name: m.name, email: m.email, phone: m.phone, role: 'owner', login: m.login || ''};
  if (m.role === 'owner') {
   const [{data: mm}, {data: ll}] = await Promise.all([sb.from('members').select('*').eq('restaurant_id', rr.id).order('created_at'), sb.from('logins').select('*').eq('restaurant_id', rr.id).order('at', {ascending: false}).limit(300)]);
-  users = (mm || []).filter(x => x.role !== 'owner').map(x => ({id: x.user_id, name: x.name, email: x.email, role: x.role, dept: x.dept}));
+  users = (mm || []).filter(x => x.role !== 'owner').map(x => ({id: x.user_id, name: x.name, email: x.email, login: x.login || '', role: x.role, dept: x.dept}));
   logins = (ll || []).map(l => ({uid: l.user_id, name: l.name, role: l.role, at: l.at}));
  } else owner = {id: 'owner', name: '', email: '', role: 'owner'};
- const r = {id: rr.id, name: rr.name, plan: rr.plan, cuisine: rr.cuisine, country: rr.country, status: rr.status, activatedAt: rr.activated_at, created: Date.parse(rr.created_at), cloud: true, owner, users, logins, outbox: []};
- const u = m.role === 'owner' ? owner : {id: m.user_id, name: m.name, email: m.email, role: m.role, dept: m.role === 'bar' ? 'Bar' : m.dept};
+ const r = {id: rr.id, handle: rr.handle || '', name: rr.name, plan: rr.plan, cuisine: rr.cuisine, country: rr.country, status: rr.status, activatedAt: rr.activated_at, created: Date.parse(rr.created_at), cloud: true, owner, users, logins, outbox: []};
+ const u = m.role === 'owner' ? owner : {id: m.user_id, name: m.name, email: m.email, login: m.login || '', role: m.role, dept: m.role === 'bar' ? 'Bar' : m.dept};
  C.me = {r, u};
  return C.me;
 }
@@ -73,13 +73,15 @@ C.ready = (async () => {
  catch (e) { C.status = 'offline'; }
 })();
 
-C.signup = async ({name, restaurant, phone, email, pass, plan, cuisine, country}) => {
+C.signup = async ({name, restaurant, phone, email, pass, plan, cuisine, country, login}) => {
  await C.ready; if (!sb) throw new Error('offline');
  const {data, error} = await sb.auth.signUp({email: email.trim(), password: pass, options: {data: {name}}});
  if (error) throw fail(error);
  if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) throw new Error('exists');
  if (!data.session) throw new Error('confirm');
- const {error: e2} = await sb.rpc('create_restaurant', {p_name: restaurant, p_owner: name, p_phone: phone || '', p_plan: plan || 'monthly', p_cuisine: cuisine || 'lebanese', p_country: country === 'LB' ? 'LB' : 'QA'});
+ const args = {p_name: restaurant, p_owner: name, p_phone: phone || '', p_plan: plan || 'monthly', p_cuisine: cuisine || 'lebanese', p_country: country === 'LB' ? 'LB' : 'QA'};
+ let {error: e2} = await sb.rpc('create_restaurant', Object.assign({p_login: login || ''}, args));
+ if (e2 && /function|schema cache/i.test(e2.message || '')) ({error: e2} = await sb.rpc('create_restaurant', args));
  if (e2) throw fail(e2);
  await loadMe(); await sb.rpc('record_login');
  W = null; rev = {}; base = {};
@@ -88,6 +90,8 @@ C.signup = async ({name, restaurant, phone, email, pass, plan, cuisine, country}
 C.login = async (email, pass) => {
  await C.ready; if (!sb) throw new Error('offline');
  local.setSession(null);
+ /* a username (ali@aliis): the database gives back the login address, only when the password is right */
+ if (!QL.isMail(email)) { const {data: em, error: e0} = await sb.rpc('login_email', {p_login: String(email).trim().toLowerCase(), p_pass: pass}); if (e0 || !em) throw new Error('bad'); email = em; }
  const {error} = await sb.auth.signInWithPassword({email: email.trim(), password: pass});
  if (error) throw new Error('bad');
  if (!await loadMe()) { await sb.auth.signOut(); throw new Error('bad'); }
@@ -107,6 +111,7 @@ C.addUser = async ({name, email, role, dept, pass}) => {
  try { await tmp.auth.signOut(); } catch (e) {}
  await loadMe();
 };
+C.setMyLogin = async login => { const {error} = await sb.rpc('set_my_login', {p_login: login}); if (error) throw fail(error); await loadMe(); };
 C.removeUser = async id => { const {error} = await sb.rpc('remove_member', {p_user: id}); if (error) throw fail(error); await loadMe(); };
 C.setPassword = async (id, pass) => { const {error} = await sb.rpc('set_member_password', {p_user: id, p_pass: pass}); if (error) throw fail(error); };
 C.setDept = async (id, dept) => { const {error} = await sb.rpc('set_member_dept', {p_user: id, p_dept: dept}); if (error) throw fail(error); await loadMe(); };
