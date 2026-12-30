@@ -119,10 +119,10 @@ C.resetWorkspace = async ({login, pass, confirm}) => {
  stopPoll(); W = null; rev = {}; base = {}; await loadMe();
 };
 /* the owner asks for another plan; QL sees it in its emails and the next Renew uses it */
-C.requestPlan = async plan => {
+C.requestPlan = async (plan, pay) => {
  const {error} = await sb.rpc('request_plan', {p_plan: plan}); if (error) throw fail(error);
- const r = C.me && C.me.r;
- if (r && plan === 'yearly' && window.QL_MAIL) window.QL_MAIL({subject: `Plan change: ${r.name} wants yearly ($490)`, message: `${r.name} asked to move from monthly to yearly. Owner: ${r.owner.name} (${r.owner.email}). Paid until: ${r.paidUntil || 'not set'}. When their $490 Whish transfer arrives, press Renew in the next renewal email: it adds a year.`, restaurant_name: r.name, customer_name: r.owner.name, customer_email: r.owner.email, phone: r.owner.phone || '-', plan: 'Yearly subscription: $490/year', payment_method: 'Whish'});
+ const r = C.me && C.me.r, y = plan === 'yearly';
+ if (r && pay && plan !== r.plan && window.QL_MAIL) window.QL_MAIL({subject: `Plan change: ${r.name} wants ${y ? 'yearly ($490)' : 'monthly ($49)'}, paid via Whish from ${pay.phone}`, message: `${r.name} asked to move to the ${y ? 'yearly' : 'monthly'} plan and says they paid ${y ? '$490' : '$49'} via Whish from ${pay.phone}${pay.ref ? ' (reference: ' + pay.ref + ')' : ''}. Owner: ${r.owner.name} (${r.owner.email}). Paid until: ${r.paidUntil || 'not set'}. Check Whish, then press Renew in the next renewal email and pick ${y ? '1 year' : '1 month'}.`, restaurant_name: r.name, customer_name: r.owner.name, customer_email: r.owner.email, phone: pay.phone, plan: y ? 'Yearly subscription: $490/year' : 'Monthly subscription: $49/month', payment_method: 'Whish'});
  await loadMe();
 };
 C.removeUser = async id => { const {error} = await sb.rpc('remove_member', {p_user: id}); if (error) throw fail(error); await loadMe(); };
